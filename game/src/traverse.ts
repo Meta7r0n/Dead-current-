@@ -1,0 +1,232 @@
+import {
+  DECK,
+  EDGE,
+  upperMove,
+  upperFloor,
+  catchAwning,
+  rideStep,
+  overhead,
+  facade,
+  type Ride,
+} from './upper.ts'
+import { type Point, type Rect, ground, areaAt, bounds, fitted, walls } from './block.ts'
+export const clamp = (n: number, a: number, b: number) => Math.max(a, Math.min(b, n))
+export const props = [
+  { kind: 'car', x: 14.03, z: -21.29, w: 2.15, d: 4.7, h: 1.5 },
+  { kind: 'car', x: 21.9, z: -13.81, w: 2.15, d: 4.7, h: 1.5 },
+  { kind: 'car', x: 26.02, z: 11.63, w: 2.15, d: 4.7, h: 1.5 },
+  { kind: 'bin', x: -26.45, z: 11.76, w: 1.65, d: 3.3, h: 1.4 },
+  { kind: 'bin', x: 19.54, z: 5.47, w: 1.65, d: 3.3, h: 1.4 },
+  { kind: 'truck', x: 4.35, z: 1.2, w: 2.55, d: 5.75, h: 2.55 },
+  { kind: 'wreck', x: -3.65, z: -8.6, w: 2.2, d: 4.9, h: 1.52 },
+  { kind: 'car', x: -5.1, z: 8.6, w: 2.15, d: 4.7, h: 1.5 },
+  { kind: 'car', x: 5, z: -20.8, w: 2.15, d: 4.7, h: 1.5 },
+  { kind: 'wreck', x: 4.9, z: 17.3, w: 2.2, d: 4.9, h: 1.5 },
+  { kind: 'truck', x: -4.9, z: -25, w: 2.55, d: 5.75, h: 2.55 },
+  { kind: 'divider', x: 2.6, z: -10.4, w: 4.2, d: 0.66, h: 0.86 },
+  { kind: 'divider', x: -0.5, z: -22.5, w: 3.5, d: 0.66, h: 0.86 },
+  { kind: 'divider', x: -0.5, z: 18.7, w: 4, d: 0.66, h: 0.86 },
+  { kind: 'bin', x: -8.94, z: -2.6, w: 1.65, d: 3.3, h: 1.4 },
+  { kind: 'bin', x: -19.48, z: -6, w: 1.65, d: 3.3, h: 1.4 },
+]
+export const poles = [
+  [-7.12, 15],
+  [7.12, 7.35],
+  [-7.12, -2],
+  [7.12, -10.1],
+  [-7.12, -18.6],
+  [7.12, -26],
+]
+export const blocks = [
+  ...props,
+  ...poles.map(([x, z]) => ({ x, z, w: 0.4, d: 0.4, h: 8, kind: 'pole' })),
+  ...walls.map((w) => ({ ...w, kind: 'wall' })),
+  ...fitted,
+]
+export function nearBlock(x: number, z: number, r: number, b: Rect) {
+  return Math.abs(x - b.x) < b.w / 2 + r && Math.abs(z - b.z) < b.d / 2 + r
+}
+
+// Navigation sees one footprint per object. Movement and hit tests see the actual tiers.
+type Host = Rect & { kind: string }
+export type Surface = Rect & { host: Host; label: string }
+export type Body = Point & { y: number; vy: number; grounded: boolean; climb: Climb | null }
+export type Ledge = Point & { surface: Surface; ride?: Ride; leap?: boolean }
+export type Climb = Ledge & { from: Point & { y: number }; progress: number; duration: number }
+const names: Record<string, string> = {
+  crate: 'Crate',
+  bin: 'Dumpster',
+  counter: 'Counter',
+  desk: 'Front desk',
+  divider: 'Barrier',
+  sofa: 'Sofa',
+  table: 'Table',
+}
+export const surfaces: Surface[] = blocks.flatMap((host: Host) => {
+  const { x, z, w, d, kind } = host
+  function part(z1: number, z2: number, h: number, label: string) {
+    return { host, x, z: z + (z1 + z2) * 0.5, w, d: z2 - z1, h, label }
+  }
+  // All intact sedans face north. Utility vans face south, with a higher rear box.
+  if (kind === 'car')
+    return [
+      part(-d / 2, -0.87, 0.925, 'Hood'),
+      part(-0.87, 1.14, 1.51, 'Car roof'),
+      part(1.14, d / 2, 0.978, 'Trunk'),
+    ]
+  if (kind === 'truck')
+    return [
+      part(-d / 2, -0.89, 2.63, 'Van roof'),
+      part(-0.89, 1.23, 2.31, 'Cab roof'),
+      part(1.23, d / 2, 1.404, 'Hood'),
+    ]
+  return [{ ...host, host, label: names[kind] ?? '' }]
+})
+const walkableTops = surfaces.filter((s) => s.label)
+const EPS = 1e-6
+// Distance to a footprint along a ray. An origin exactly touching a side can move away freely.
+function entry(a: Point, ix: number, iz: number, b: Rect, r: number) {
+  const ax = (b.x - b.w / 2 - r - a.x) * ix,
+    bx = (b.x + b.w / 2 + r - a.x) * ix,
+    az = (b.z - b.d / 2 - r - a.z) * iz,
+    bz = (b.z + b.d / 2 + r - a.z) * iz
+  const lo = Math.max(0, Math.min(ax, bx), Math.min(az, bz))
+  return lo <= Math.min(Math.max(ax, bx), Math.max(az, bz)) ? lo : Infinity
+}
+export function clear(a: Point, b: Point, r: number, above = 0) {
+  const ix = 1 / (b.x - a.x || 1e-9),
+    iz = 1 / (b.z - a.z || 1e-9)
+  if (above >= DECK) {
+    for (const b of facade)
+      if (b.bottom <= above + 1.42 && b.h > above && entry(a, ix, iz, b, r) <= 1) return false
+    return true
+  }
+  for (const o of above > 0 ? surfaces : blocks) {
+    if (o.h > above && entry(a, ix, iz, o, r) <= 1) return false
+  }
+  return true
+}
+export function feet(p: Point, r: number, top = Infinity): Surface | undefined {
+  if (top >= DECK && Number.isFinite(top)) {
+    const upper = upperFloor({ ...p, y: top }, r)
+    if (upper) return upper
+  }
+  let floor: Surface | undefined
+  for (const b of walkableTops) {
+    if (b.h <= top + EPS && b.h > (floor?.h ?? 0) && nearBlock(p.x, p.z, r - EPS, b)) floor = b
+  }
+  return floor
+}
+function solid(b: Surface, y: number) {
+  return !b.label || b.h > y + EPS
+}
+export function move(p: Body, dx: number, dz: number, r: number) {
+  if (p.y >= DECK) return upperMove(p, dx, dz, r)
+  const { north, south, east, west } = bounds
+  p.x = clamp(p.x + dx, west + r, east - r)
+  if (p.y > 1.56 && Math.abs(p.x) < 10 && Math.abs(p.x) > EDGE - r) p.x = Math.sign(p.x) * (EDGE - r)
+  for (const b of surfaces)
+    if (solid(b, p.y) && nearBlock(p.x, p.z, r - EPS, b)) p.x = b.x + (p.x > b.x ? 1 : -1) * (b.w / 2 + r)
+  p.z = clamp(p.z + dz, north + r, south - r)
+  for (const b of surfaces)
+    if (solid(b, p.y) && nearBlock(p.x, p.z, r - EPS, b)) p.z = b.z + (p.z > b.z ? 1 : -1) * (b.d / 2 + r)
+}
+// Only the first surface in the direction of travel can be grabbed. Check the full
+// body-width approach so a corner cannot pull the player through an adjacent wall.
+export function ledge(p: Body, dx: number, dz: number, r = 0.32, reach = 0.83, maxRise = 1.68): Ledge | null {
+  if (p.y >= DECK) return null
+  const lip = catchAwning(p, dx, dz, reach)
+  if (lip && lip.surface.h - p.y <= maxRise) return lip
+  const len = Math.hypot(dx, dz)
+  if (len < 0.001) return null
+  dx /= len
+  dz /= len
+  const ix = 1 / (dx || 1e-9),
+    iz = 1 / (dz || 1e-9)
+  let first: Surface | undefined,
+    dist = reach
+  for (const b of surfaces) {
+    if (!solid(b, p.y)) continue
+    const t = entry(p, ix, iz, b, r - EPS)
+    if (t < dist) {
+      first = b
+      dist = t
+    }
+  }
+  if (!first?.label || first.h - p.y > maxRise + EPS) return null
+  const b = first
+  const inset = (c: number, s: number, a: number) =>
+    c + clamp(a - c, -Math.max(0, s / 2 - r - 0.055), Math.max(0, s / 2 - r - 0.055))
+  const x = inset(b.x, b.w, p.x + dx * (dist + r + 0.39))
+  const z = inset(b.z, b.d, p.z + dz * (dist + r + 0.39))
+  if ((x - p.x) * dx + (z - p.z) * dz < 0.48 * Math.hypot(x - p.x, z - p.z)) return null
+  if (x < bounds.west + r || x > bounds.east - r || z < bounds.north + r || z > bounds.south - r) return null
+  for (const other of surfaces) {
+    if (other === b || !solid(other, p.y)) continue
+    if (entry(p, 1 / (x - p.x || 1e-9), 1 / (z - p.z || 1e-9), other, r - EPS) <= 1) return null
+  }
+  return { x, z, surface: b }
+}
+export function startClimb(body: Body, to: Ledge, duration: number) {
+  body.climb = { ...to, from: { x: body.x, y: body.y, z: body.z }, progress: 0, duration }
+  body.grounded = false
+  body.vy = 0
+}
+const smooth = (f: number) => {
+  const u = clamp(f, 0, 1)
+  return u * u * (3 - 2 * u)
+}
+export function stepClimb(body: Body, dt: number) {
+  const c = body.climb!
+  c.progress = Math.min(1, c.progress + dt / c.duration)
+  const t = c.progress
+  if (c.leap) {
+    const travel = smooth(t)
+    body.x = c.from.x + (c.x - c.from.x) * travel
+    body.z = c.from.z + (c.z - c.from.z) * travel
+    body.y = c.from.y + (c.surface.h - c.from.y) * smooth(t / 0.79) + 0.34 * Math.sin(t * Math.PI)
+  } else if (c.ride) rideStep(body)
+  else {
+    const pull = smooth((t - 0.33) / 0.67)
+    body.x = c.from.x + (c.x - c.from.x) * pull
+    body.z = c.from.z + (c.z - c.from.z) * pull
+    body.y = c.from.y + (c.surface.h - c.from.y) * smooth(t / 0.72) + 0.064 * Math.sin(t * Math.PI)
+  }
+  if (t < 1) return false
+  body.y = c.surface.h
+  body.climb = null
+  body.grounded = true
+  body.vy = 0
+  return true
+}
+// Street jumps keep their old impulse. Only roofed spaces have a low ceiling.
+function ceiling(p: Body) {
+  const cap = overhead(p)
+  if (cap !== Infinity) return cap + ground(p.x)
+  const a = areaAt(p)
+  if (a === 6) return 2.82
+  if (a === 5 || a === 1) return 2.62
+  if (a !== 0 && a !== 7 && a !== 3) return 2.76
+  if (a === 0 && Math.abs(p.x) > 7.33) return 2.98
+  return 30
+}
+export function limitEye(p: Body, eye: number) {
+  return Math.max(0.89, Math.min(eye, ceiling(p) - ground(p.x) - p.y))
+}
+export function gravity(p: Body, dt: number, r: number) {
+  const oldY = p.y
+  p.vy -= 18 * dt
+  p.y += p.vy * dt
+  const support = feet(p, r, oldY)
+  const floor = support?.h ?? 0
+  const cap = Math.max(floor, ceiling(p) - 1.58)
+  if (p.y > cap && p.vy > 0) {
+    p.y = Math.max(oldY, cap)
+    p.vy = 0
+  }
+  p.grounded = p.y <= floor
+  if (p.grounded) {
+    p.y = floor
+    p.vy = 0
+  }
+}

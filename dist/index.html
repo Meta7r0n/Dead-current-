@@ -1,0 +1,1453 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#101419">
+<title>Dead Current • The Blackout — v0.02.3</title>
+<style>:root {
+  color-scheme: dark;
+  --paper: #f1eee1;
+  --ember: #ff622b;
+  --mono: 'Lucida Console', 'Courier New', monospace;
+  --edge: max(4.9vw, env(safe-area-inset-left));
+  --u: min(1vw, 1.75vh);
+  --bottom: max(4.2vh, env(safe-area-inset-bottom));
+  font-family: 'Arial Narrow', Arial, Helvetica, sans-serif;
+  color: var(--paper);
+  background: #080c10;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+}
+* {
+  box-sizing: border-box;
+}
+body,
+html {
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+[hidden] {
+  display: none !important;
+}
+#view,
+#shade,
+#damage,
+#grain,
+#hud,
+#boot,
+#overlay {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+#view {
+  touch-action: none;
+}
+#shade,
+#damage,
+#grain,
+#hud {
+  pointer-events: none;
+}
+#shade {
+  background:
+    radial-gradient(ellipse at center, transparent 45%, #0408094d 98%),
+    linear-gradient(0deg, #0006, transparent 22%, transparent 75%, #080d1452);
+}
+#damage {
+  opacity: 0;
+  background: radial-gradient(ellipse at center, transparent 29%, #95140075 68%, #c5260cdb 100%);
+}
+#grain {
+  background-image: var(--grit);
+  opacity: 0.045;
+  mix-blend-mode: overlay;
+  z-index: 3;
+}
+#overlay {
+  display: flex;
+  align-items: center;
+  padding-left: calc(var(--edge) + 1.4vw);
+  background:
+    linear-gradient(90deg, #05090ef2, #05090ed6 20%, #060a109e 33%, #0709121a 58%, transparent 78%),
+    linear-gradient(0deg, #02060bc9, transparent 33%, transparent 74%, #050a146b);
+}
+#boot {
+  background:
+    radial-gradient(ellipse at 65% 9%, #21303c, transparent 63%), linear-gradient(130deg, #060a0e, #101923);
+  display: grid;
+  place-items: center;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  font: bold 13px var(--mono);
+  z-index: 4;
+}
+svg {
+  height: 1.25em;
+  width: 1.25em;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex: none;
+}
+button {
+  display: flex;
+  align-items: center;
+  gap: 0.9em;
+  cursor: pointer;
+  background: none;
+  border: none;
+  padding: 0;
+  color: inherit;
+  text-transform: uppercase;
+  font: inherit;
+  letter-spacing: 0.09em;
+  font-weight: 700;
+  touch-action: none;
+  transition:
+    color 0.14s,
+    background-color 0.14s,
+    transform 0.14s;
+}
+button:focus-visible,
+select:focus-visible,
+input:focus-visible {
+  outline: 2px solid var(--paper);
+  outline-offset: 4px;
+}
+button:active {
+  transform: scale(0.96);
+}
+button:hover {
+  color: var(--ember);
+}
+.label,
+footer,
+.kicker,
+#callout,
+#loadingCell,
+#help,
+#fps {
+  font: bold clamp(11px, 1.04vw, 16px) var(--mono);
+  letter-spacing: 0.135em;
+  text-transform: uppercase;
+  display: flex;
+  align-items: center;
+  gap: 0.66em;
+}
+.location {
+  position: absolute;
+  left: var(--edge);
+  top: max(5.3vh, env(safe-area-inset-top));
+  font-size: clamp(10px, 1.02vw, 16px);
+  color: #d7d8d2;
+}
+.location svg {
+  color: var(--ember);
+  stroke-width: 2.4;
+}
+.location span {
+  height: 1em;
+  width: 1px;
+  background: #ffffff4f;
+  margin: 0 0.43em;
+}
+#home {
+  width: calc(37.5 * var(--u));
+  margin-top: 1.72vh;
+}
+h1,
+h2,
+h3 {
+  margin: 0;
+}
+#title {
+  display: block;
+  width: 100%;
+  height: auto;
+  filter: drop-shadow(0 3px 7px #0005);
+}
+#chapter {
+  display: flex;
+  align-items: center;
+  gap: 1.12em;
+  color: #f1e6d4;
+  margin: 1.78vh 0 6.5vh;
+  font-size: clamp(12px, 1.46 * var(--u), 29px);
+  font-weight: 700;
+  letter-spacing: 0.36em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+#chapter:before {
+  content: '';
+  width: 2.38em;
+  height: 0.152em;
+  background: var(--ember);
+}
+.actions {
+  display: grid;
+  justify-items: start;
+  gap: 0.86vh;
+}
+.actions button {
+  font-size: clamp(13px, 1.24 * var(--u), 23px);
+  height: clamp(36px, 5.9vh, 68px);
+  padding: 0 1.08em;
+  white-space: nowrap;
+}
+.actions svg {
+  stroke-width: 2;
+}
+.actions button:not(.primary) svg {
+  color: #dadcd3;
+}
+.actions button:hover svg {
+  color: inherit;
+}
+button.primary {
+  height: clamp(50px, 8.05vh, 92px);
+  width: calc(24.5 * var(--u));
+  min-width: 236px;
+  font-size: clamp(14px, 1.38 * var(--u), 26px);
+  font-weight: 900;
+  background: var(--ember);
+  color: #130f0e;
+  margin-bottom: 1vh;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  clip-path: polygon(0 0, 100% 0, 100% 81%, 96.4% 100%, 0 100%);
+  letter-spacing: 0.058em;
+}
+.primary:before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image: var(--grit);
+  mix-blend-mode: multiply;
+  opacity: 0.19;
+  z-index: -1;
+}
+.primary svg {
+  width: 1.06em;
+  height: 1.06em;
+}
+.primary i {
+  position: absolute;
+  right: -0.73em;
+  width: 3.24em;
+  height: 100%;
+  transform: skew(-22deg);
+  background: repeating-linear-gradient(
+    90deg,
+    #1b110c44 0,
+    #1b110c44 0.42em,
+    transparent 0.43em,
+    transparent 0.71em
+  );
+}
+.primary:hover {
+  color: #0f0e0c;
+  background: #ff8449;
+  transform: translateX(4px);
+}
+footer {
+  position: absolute;
+  bottom: var(--bottom);
+  left: var(--edge);
+  right: var(--edge);
+  font-size: clamp(10px, 0.93vw, 15px);
+  gap: 1.55em;
+  color: #b0b6b7;
+}
+footer button {
+  color: #e9e7df;
+  font:
+    700 1.04em Arial,
+    sans-serif;
+  letter-spacing: 0.14em;
+  padding: 0.63em 0;
+}
+footer svg {
+  width: 1.65em;
+  height: 1.65em;
+  stroke-width: 1.65;
+}
+.rule {
+  height: 1px;
+  flex: 1;
+  background: #c9dcf436;
+}
+#tools {
+  position: fixed;
+  display: flex;
+  align-items: center;
+  gap: 0.55vw;
+  right: max(3.65vw, env(safe-area-inset-right));
+  top: max(3.96vh, env(safe-area-inset-top));
+  font-size: clamp(15px, 1.35vw, 25px);
+}
+#tools button,
+#closeDialog {
+  width: 2.32em;
+  height: 2.32em;
+  justify-content: center;
+  color: var(--paper);
+  background: #10171ec2;
+  border: 1px solid #c2cfda47;
+  border-radius: 2px;
+}
+#tools button:hover,
+#closeDialog:hover {
+  border-color: var(--ember);
+  color: var(--ember);
+}
+#fps {
+  font-size: 13px;
+  text-shadow: 1px 1px 2px black;
+  margin-right: 1em;
+}
+#intermission {
+  max-width: 90vw;
+}
+.kicker {
+  color: var(--ember);
+  font-size: clamp(13px, 1.3vw, 23px);
+}
+h2,
+h3 {
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: -0.042em;
+}
+h2 {
+  font-size: clamp(46px, 6.8 * var(--u), 122px);
+  margin: 0.13em 0;
+}
+#results {
+  font: 700 clamp(12px, 1.24 * var(--u), 24px) var(--mono);
+  text-transform: uppercase;
+  letter-spacing: 0.09em;
+  color: #d9d7d3;
+  margin-bottom: 5vh;
+}
+dialog {
+  position: fixed;
+  width: min(460px, 93vw);
+  max-height: 91vh;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  overflow: auto;
+  padding: 30px clamp(20px, 4vw, 36px);
+  color: var(--paper);
+  border: 1px solid #a5b0b335;
+  border-top: 3px solid var(--ember);
+  background: #12191ffb;
+  box-shadow: 0 20px 90px #000a;
+}
+dialog::backdrop {
+  background: #03070cc7;
+}
+#closeDialog {
+  position: absolute;
+  top: 20px;
+  right: 20px;
+}
+h3 {
+  font-size: 28px;
+  margin-bottom: 18px;
+}
+label,
+dl {
+  font-weight: bold;
+  font-size: 15px;
+}
+label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 52px;
+  border-bottom: 1px solid #ffffff1a;
+}
+input,
+select {
+  accent-color: var(--ember);
+  cursor: pointer;
+}
+select {
+  padding: 0.5em 1em;
+  background: #272f36;
+  border: 1px solid #55606a;
+  color: var(--paper);
+}
+input[type='range'] {
+  width: 42%;
+}
+input[type='checkbox'] {
+  width: 20px;
+  height: 20px;
+}
+.minor {
+  font:
+    700 12px Arial,
+    sans-serif;
+  letter-spacing: 0.08em;
+  color: var(--paper);
+  border: 1px solid #d7e4ea44;
+  background: #10151ce6;
+  padding: 1em 1.2em;
+  justify-content: center;
+}
+#defaults {
+  margin: 24px 0 0;
+}
+p {
+  font-size: 15px;
+  line-height: 1.55;
+  color: #cad1d3;
+  margin: 12px 0 0;
+}
+dl {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  line-height: 1.42;
+  align-items: center;
+  row-gap: 12px;
+}
+dd {
+  margin: 0;
+  text-align: right;
+  font: 700 14px var(--mono);
+  color: #ff814e;
+}
+#hud {
+  text-shadow:
+    0 2px 4px #000,
+    0 0 10px #0007;
+}
+#hud button {
+  pointer-events: auto;
+}
+#hud button svg {
+  filter: drop-shadow(0 2px 2px #0009);
+}
+#hud .label {
+  font-size: clamp(10px, 1 * var(--u), 18px);
+  letter-spacing: 0.11em;
+}
+#wavePanel,
+#hpPanel,
+#powerPanel {
+  position: absolute;
+  left: max(3.5vw, env(safe-area-inset-left));
+  top: max(4.6vh, env(safe-area-inset-top));
+  text-transform: uppercase;
+}
+#wavePanel .label {
+  margin-top: 0.52em;
+}
+.waveLine,
+.stat {
+  display: flex;
+  align-items: center;
+  font-size: clamp(20px, 2.16 * var(--u), 42px);
+  gap: 0.41em;
+  font-weight: 900;
+  line-height: 1;
+}
+.rake {
+  width: 0.72em;
+  height: 0.92em;
+  transform: skew(-15deg);
+  background: linear-gradient(
+    90deg,
+    var(--ember) 0 24%,
+    transparent 24% 38%,
+    var(--ember) 38% 62%,
+    transparent 62% 76%,
+    var(--ember) 76%
+  );
+  clip-path: polygon(0 0, 98% 11%, 100% 90%, 76% 76%, 63% 100%, 40% 89%, 22% 100%, 0 96%);
+}
+#hpPanel,
+#powerPanel {
+  top: auto;
+  bottom: var(--bottom);
+}
+.stat {
+  font-size: clamp(22px, 2.85 * var(--u), 55px);
+  gap: 0.24em;
+}
+.cross {
+  display: block;
+  width: 0.68em;
+  height: 0.68em;
+  background: var(--ember);
+  clip-path: polygon(
+    33% 0,
+    67% 0,
+    67% 33%,
+    100% 33%,
+    100% 67%,
+    67% 67%,
+    67% 100%,
+    33% 100%,
+    33% 67%,
+    0 67%,
+    0 33%,
+    33% 33%
+  );
+}
+#health {
+  width: clamp(96px, 13.9 * var(--u), 282px);
+  height: clamp(5px, 0.83vh, 12px);
+  background: #10141bce;
+  margin-top: 0.66em;
+  transform: skew(-14deg);
+  mask-image: repeating-linear-gradient(90deg, #000 0 18%, transparent 18% 20%);
+}
+#health div {
+  background: var(--paper);
+  height: 100%;
+  width: 100%;
+}
+#powerPanel {
+  right: max(3.5vw, env(safe-area-inset-right));
+  left: auto;
+}
+#powerPanel .label {
+  margin-top: 0.47em;
+  font-size: clamp(9px, 0.86 * var(--u), 16px);
+  justify-content: end;
+}
+#powerPanel .stat {
+  justify-content: end;
+}
+.stat svg {
+  color: var(--ember);
+  width: 0.68em;
+  height: 0.78em;
+}
+.stat span:not(.cross) {
+  font-size: 0.55em;
+  color: #cbced0;
+  align-self: flex-end;
+  margin-bottom: 0.12em;
+}
+#direction,
+#reticle,
+#hitmark,
+#help,
+#callout,
+#loadingCell {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+}
+#direction {
+  width: clamp(140px, 27vh, 300px);
+}
+#reticle {
+  width: 26px;
+  height: 26px;
+  filter: drop-shadow(0 1px 1px #000);
+}
+#reticle i,
+#reticle:after {
+  position: absolute;
+  background: #fffde9;
+}
+#reticle:after {
+  content: '';
+  width: 2px;
+  height: 2px;
+  left: 12px;
+  top: 12px;
+}
+#reticle i:nth-child(1),
+#reticle i:nth-child(2) {
+  top: 12px;
+  height: 2px;
+  width: 6px;
+}
+#reticle i:nth-child(2) {
+  right: 0;
+}
+#reticle i:nth-child(3),
+#reticle i:nth-child(4) {
+  left: 12px;
+  width: 2px;
+  height: 6px;
+}
+#reticle i:nth-child(4) {
+  bottom: 0;
+}
+#hitmark {
+  font: 32px Arial;
+  opacity: 0;
+}
+#loadingCell {
+  top: 60%;
+  display: block;
+  font-size: 11px;
+}
+#loadingCell div {
+  height: 2px;
+  margin-top: 5px;
+  background: #222e39;
+}
+#loadingCell i {
+  display: block;
+  height: 100%;
+  background: var(--ember);
+}
+#help,
+#callout {
+  justify-content: center;
+  text-align: center;
+  white-space: nowrap;
+}
+#help {
+  top: auto;
+  bottom: 4.5vh;
+  font-size: clamp(10px, 0.88 * var(--u), 16px);
+  padding: 9px 16px;
+  background: #080e15c9;
+  border-left: 2px solid var(--ember);
+  letter-spacing: 0.07em;
+}
+#callout {
+  top: 18%;
+  font-size: clamp(13px, 1.38 * var(--u), 24px);
+  color: #fff2d7;
+}
+#summon {
+  position: absolute;
+  left: 50%;
+  top: 6vh;
+  transform: translateX(-50%);
+  padding: 0.76em 1em;
+}
+#touch,
+#mobileHelp,
+.touch #deskHelp {
+  display: none;
+}
+.touch #touch,
+.touch #mobileHelp {
+  display: block;
+}
+#touch button,
+#stick {
+  position: absolute;
+  border-radius: 100%;
+  border: 1px solid #fdfdfda3;
+  background: #0b121956;
+  justify-content: center;
+  width: var(--key);
+  height: var(--key);
+  font-size: calc(var(--key) * 0.42);
+  pointer-events: auto;
+  color: #fff;
+  touch-action: none;
+}
+#touch button.active,
+#touch button:active {
+  background: #fe642591;
+}
+#touch {
+  --key: clamp(40px, 9.5vmin, 76px);
+  --right: max(4vw, env(safe-area-inset-right));
+  --b: calc(var(--bottom) + 65px);
+}
+#stick {
+  width: calc(2.28 * var(--key));
+  height: calc(2.28 * var(--key));
+  left: max(6vw, env(safe-area-inset-left));
+  bottom: var(--b);
+  display: grid;
+  place-items: center;
+}
+#stick i {
+  border-radius: 100%;
+  width: 43%;
+  height: 43%;
+  background: #e4e1ce5c;
+  border: 1px solid #fffd;
+}
+#touch #fire {
+  width: calc(1.56 * var(--key));
+  height: calc(1.56 * var(--key));
+  bottom: calc(var(--b) + 0.3 * var(--key));
+  right: calc(var(--right) + 0.85 * var(--key));
+  border: 2px solid #ff8254;
+  background: #ff5b2290;
+  font-size: calc(0.66 * var(--key));
+}
+#touch #jumpBtn {
+  right: var(--right);
+  bottom: calc(var(--b) + 1.83 * var(--key));
+}
+#touch #aimBtn {
+  right: calc(var(--right) + 1.49 * var(--key));
+  bottom: calc(var(--b) + 2.1 * var(--key));
+}
+#touch #reloadBtn {
+  right: calc(var(--right) + 2.68 * var(--key));
+  bottom: calc(var(--b) + 1.19 * var(--key));
+}
+#touch #duckBtn {
+  right: calc(var(--right) + 2.52 * var(--key));
+  bottom: calc(var(--b) - 0.14 * var(--key));
+}
+@media (max-aspect-ratio: 1/1) {
+  :root {
+    --u: 1.58vw;
+    --edge: 6vw;
+  }
+  #home {
+    width: 70vw;
+  }
+  #chapter {
+    font-size: 3.14vw;
+    margin-bottom: 5vh;
+  }
+  #overlay {
+    background:
+      linear-gradient(90deg, #07090ef2, transparent 98%),
+      linear-gradient(0deg, #060810aa, transparent 62%, #050a1477);
+  }
+  .location {
+    top: 5vh;
+    font-size: 10px;
+    gap: 0.36em;
+  }
+  #tools {
+    right: 4vw;
+    gap: 0.85vw;
+  }
+  #tools button {
+    height: 32px;
+    width: 32px;
+  }
+  #help {
+    max-width: 53vw;
+    white-space: normal;
+    bottom: 12vh;
+  }
+  #wavePanel {
+    top: 5vh;
+  }
+  #summon {
+    top: 14vh;
+    white-space: nowrap;
+  }
+  #callout {
+    font-size: 12px;
+    white-space: normal;
+    width: 88vw;
+  }
+  #fps {
+    position: absolute;
+    top: 40px;
+    right: 0;
+    margin: 0;
+  }
+  button.primary {
+    width: 64vw;
+  }
+}
+@media (max-height: 540px) and (orientation: landscape) {
+  :root {
+    --bottom: max(2.8vh, env(safe-area-inset-bottom));
+  }
+  .location {
+    top: 4vh;
+  }
+  #home {
+    width: 51vh;
+    margin-top: 1vh;
+  }
+  #chapter {
+    margin: 1.1vh 0 3vh;
+    font-size: 11px;
+  }
+  .actions {
+    gap: 0.5vh;
+  }
+  .actions button {
+    font-size: 12px;
+    height: 8.5vh;
+  }
+  .actions button.primary {
+    min-width: 205px;
+    font-size: 13px;
+    height: 11.1vh;
+    min-height: 34px;
+  }
+  h2 {
+    font-size: 10vh;
+  }
+  #results {
+    margin-bottom: 2.5vh;
+  }
+  #tools {
+    font-size: 13px;
+  }
+  #help {
+    bottom: 0;
+    max-width: 51vw;
+    white-space: normal;
+  }
+  #summon {
+    font-size: 10px;
+  }
+  #callout {
+    top: 20%;
+    font-size: 11px;
+  }
+  #health {
+    margin-top: 0.35em;
+  }
+  #touch {
+    --b: calc(var(--bottom) + 43px);
+  }
+}
+#stick {
+  grid-template-columns: 100%;
+  grid-template-rows: 100%;
+}
+@media (max-aspect-ratio: 1/1) {
+  .touch #help {
+    bottom: auto;
+    top: 25vh;
+    max-width: none;
+    width: max-content;
+    white-space: normal;
+  }
+  #touch {
+    --key: clamp(40px, 10.5vmin, 72px);
+  }
+  .touch #home {
+    margin-top: -6vh;
+  }
+  .touch #chapter {
+    margin-bottom: 6.5vh;
+  }
+}
+@media (hover: none) {
+  .actions button:not(.primary):hover,
+  #tools button:hover {
+    color: var(--paper);
+  }
+}
+.boot-panel {
+  width: min(440px, 86vw);
+  max-height: 86vh;
+  overflow: auto;
+  touch-action: pan-y;
+}
+.boot-brand {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  font:
+    bold 16px Arial,
+    sans-serif;
+}
+.boot-brand svg {
+  color: var(--ember);
+}
+.boot-brand small {
+  margin-left: auto;
+  color: #bcc4ca;
+  font: 12px var(--mono);
+  letter-spacing: 0.12em;
+}
+#bootStage {
+  font:
+    900 clamp(20px, 5vw, 32px) / 1.08 Arial,
+    sans-serif;
+  margin: 26px 0 14px;
+  letter-spacing: -0.02em;
+}
+#bootDetail {
+  font:
+    16px/1.5 Arial,
+    sans-serif;
+  text-transform: none;
+  letter-spacing: normal;
+}
+.boot-meter {
+  width: 100%;
+  height: 5px;
+  background: #c4cdd328;
+}
+.boot-meter div {
+  width: 4%;
+  height: 100%;
+  background: var(--ember);
+  transition: width 0.18s ease;
+}
+.boot-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 16px;
+}
+.boot-actions button,
+#browserLink {
+  min-height: 44px;
+  padding: 13px 16px;
+  font:
+    bold 14px Arial,
+    sans-serif;
+  letter-spacing: 0.04em;
+  text-decoration: none;
+  background: #ff703c;
+  color: #0b0e10;
+}
+#safeBoot {
+  background: #d9dfdc;
+}
+#browserLink[hidden] {
+  display: none;
+}
+#boot[hidden] {
+  display: none;
+}
+@media (pointer: coarse) {
+  #grain {
+    display: none;
+  }
+  #tools button {
+    min-width: 39px;
+    min-height: 39px;
+  }
+}
+
+body:has(#boot:not([hidden])) :is(#overlay, #tools, #hud) {
+  visibility: hidden;
+}
+#area {
+  color: #fdc091;
+  font-weight: 700;
+  text-shadow: 1px 1px 3px #020609;
+}
+#blockMap {
+  --planSize: min(56vw, 70vh, 530px);
+  width: max-content;
+  max-width: 94vw;
+  max-height: 95vh;
+  padding: clamp(12px, 2.5vh, 23px);
+  background: #111a20;
+}
+#mapHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.3em;
+  border-bottom: 1px solid #bbcac937;
+  padding-bottom: 9px;
+  margin-bottom: 12px;
+}
+#mapHeader h3 {
+  margin: 0;
+  font-size: clamp(18px, 3vh, 26px);
+  text-transform: uppercase;
+  letter-spacing: 0.042em;
+}
+#mapHeader h3 span {
+  font: bold 0.62em var(--mono);
+  color: #92a2a6;
+  letter-spacing: 0.08em;
+}
+#mapReturn {
+  font: bold 13px var(--mono);
+  letter-spacing: 0.08em;
+  color: #ff8859;
+  min-height: 34px;
+  gap: 0.48em;
+  padding: 0 7px;
+}
+#mapReturn:hover {
+  color: white;
+}
+#mapContents {
+  display: flex;
+  align-items: stretch;
+  gap: clamp(12px, 2.2vw, 26px);
+}
+#floorPlan {
+  display: block;
+  align-self: center;
+  width: var(--planSize);
+  max-width: 100%;
+  background: #0d1418;
+  border: 1px solid #536168;
+  touch-action: manipulation;
+}
+#legend {
+  display: flex;
+  flex-direction: column;
+  width: clamp(205px, 26vw, 272px);
+}
+#where {
+  color: #ff915f;
+  text-transform: uppercase;
+  font: bold clamp(12px, 1.6vh, 16px) var(--mono);
+  letter-spacing: 0.055em;
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+  margin-bottom: 7px;
+}
+#where:before {
+  content: '';
+  width: 0.88em;
+  height: 1em;
+  clip-path: polygon(50% 0, 100% 100%, 50% 80%, 0 100%);
+  background: var(--ember);
+}
+#destinations {
+  display: grid;
+  grid-template-columns: 1fr;
+  grid-template-rows: repeat(9, 1fr);
+  flex: 1;
+}
+#destinations > * {
+  display: flex;
+  align-items: center;
+  padding: 3px 6px;
+  border-bottom: 1px solid #abcac424;
+  gap: 0.76em;
+  letter-spacing: 0.012em;
+  font: 600 clamp(13px, 1.76vh, 16px) Arial;
+  text-transform: none;
+  text-align: left;
+  min-height: 28px;
+  touch-action: manipulation;
+}
+#destinations button:hover,
+#destinations button:focus-visible {
+  background: #405058;
+  color: white;
+}
+#destinations button:after {
+  margin-left: auto;
+  content: '›';
+  color: #e2bb92;
+  font-size: 1.27em;
+}
+#destinations .here {
+  background: #ff672619;
+}
+#destinations b {
+  font: bold 1em var(--mono);
+  color: #131b22;
+  text-align: center;
+  min-width: 1.54em;
+  line-height: 1.54em;
+  border-radius: 50%;
+}
+#mapHelp {
+  color: #b2c3c8;
+  font-size: clamp(12px, 1.46vh, 15px);
+  max-width: 32ch;
+  line-height: 1.3;
+  margin-top: 0.7em;
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  #blockMap {
+    --planSize: min(73vh, 47vw);
+    padding: 9px 14px;
+  }
+  #mapHeader {
+    padding-bottom: 4px;
+    margin-bottom: 4px;
+  }
+  #legend {
+    width: min(38vw, 275px);
+  }
+  #where {
+    margin-bottom: 3px;
+  }
+  #destinations > * {
+    padding: 0px 5px;
+    min-height: clamp(24px, 7.2vh, 35px);
+    font-size: 12px;
+  }
+  #mapHelp {
+    font-size: 11px;
+    max-width: none;
+    margin-top: 4px;
+  }
+}
+@media (max-aspect-ratio: 1/1), (max-width: 545px) {
+  #blockMap {
+    --planSize: min(46vh, 81vw);
+    width: min(94vw, 450px);
+    padding: 13px;
+  }
+  #mapHeader {
+    gap: 2px;
+  }
+  #mapHeader h3 span {
+    font-size: 10px;
+  }
+  #mapContents {
+    flex-direction: column;
+    gap: 10px;
+  }
+  #legend {
+    width: 100%;
+  }
+  #destinations {
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: none;
+    column-gap: 4px;
+  }
+  #destinations > * {
+    font-size: clamp(11px, 3.1vw, 14px);
+    min-height: clamp(32px, 4.6vh, 42px);
+    gap: 0.39em;
+    padding: 2px 3px;
+  }
+  #mapHelp {
+    max-width: none;
+  }
+  #hud #area {
+    font-size: 9px;
+    letter-spacing: 0.04em;
+  }
+  #summon {
+    top: max(15vh, 100px);
+  }
+}
+#actionCue {
+  position: absolute;
+  top: calc(50% + clamp(35px, 9vh, 90px));
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 0.66em;
+  padding: 0.53em 0.85em;
+  color: #fff2d9;
+  border-bottom: 2px solid var(--ember);
+  background: linear-gradient(90deg, #080e15bb, #111b24e0, #080e15bb);
+  text-transform: uppercase;
+  white-space: nowrap;
+  font: bold clamp(10px, 1.28vmin, 16px) var(--mono);
+  letter-spacing: 0.092em;
+}
+#actionCue svg {
+  color: #ff884b;
+  width: 1.36em;
+  height: 1.36em;
+}
+#touch #meleeBtn {
+  right: calc(var(--right) - 0.07 * var(--key));
+  bottom: calc(var(--b) - 0.14 * var(--key));
+  width: calc(1.08 * var(--key));
+  height: calc(1.08 * var(--key));
+  background: #11192499;
+  border-color: #f5e4c4;
+}
+#touch #meleeBtn svg {
+  width: 1.45em;
+  height: 1.45em;
+}
+#touch #fire {
+  right: calc(var(--right) + 0.9 * var(--key));
+  bottom: calc(var(--b) + 0.36 * var(--key));
+}
+#touch #jumpBtn.available,
+#touch #meleeBtn.striking {
+  background: #b84118b0;
+  border-color: #ffa25b;
+  box-shadow: 0 0 12px #ff632b38;
+}
+#touch #meleeBtn.contact {
+  color: #2f160d;
+  background: #ffc778;
+}
+#drills button {
+  font: bold clamp(11px, 1.62vh, 15px) var(--mono);
+  gap: 0.72em;
+  justify-content: center;
+  min-height: 34px;
+  padding: 5px 8px;
+  background: #f6632621;
+  color: #ff9c66;
+  border-left: 2px solid var(--ember);
+  margin-top: 8px;
+}
+#drills button:hover {
+  background: var(--ember);
+  color: #101318;
+}
+@media (max-height: 425px) and (orientation: landscape) {
+  #blockMap {
+    --planSize: min(71vh, 47vw);
+  }
+  #drills button {
+    min-height: 28px;
+    margin-top: 3px;
+  }
+  #destinations > * {
+    min-height: clamp(22px, 6.57vh, 28px);
+  }
+}
+@media (max-width: 380px) and (orientation: portrait) {
+  #touch {
+    --key: clamp(36px, 10.4vmin, 40px);
+  }
+  #actionCue {
+    top: 57%;
+  }
+  footer {
+    gap: 1.05em;
+  }
+}
+#touch #jumpBtn.down {
+  background: #124166cc;
+  border-color: #76dcff;
+}
+#job,
+#routeCaption {
+  display: flex;
+  align-items: center;
+  gap: 0.52em;
+  color: #ffdb8b;
+  text-transform: uppercase;
+  font: bold clamp(10px, 1.36vmin, 14px) var(--mono);
+  letter-spacing: 0.04em;
+}
+#job {
+  margin-top: 0.8em;
+  text-shadow: 0 1px 3px black;
+  background: #10151aa6;
+  padding: 0.39em 0.58em;
+  width: fit-content;
+  border-left: 2px solid #eaaa50;
+}
+#job.done {
+  color: #84f1cc;
+  border-color: currentColor;
+}
+#job svg,
+#routeCaption svg {
+  width: 1.24em;
+  height: 1.24em;
+}
+#mapBody {
+  align-self: center;
+  max-width: 100%;
+  width: var(--planSize);
+}
+#routeCaption {
+  margin-top: 8px;
+  font-size: clamp(10px, 1.3vh, 14px);
+  white-space: nowrap;
+}
+
+#drills {
+  display: flex;
+  gap: 5px;
+}
+#drills button {
+  flex: 1;
+  letter-spacing: 0.01em;
+  padding: 4px;
+  gap: 0.35em;
+  white-space: nowrap;
+  font-size: clamp(11px, 1.33vh, 14px);
+}
+#drills button svg {
+  width: 1.09em;
+  height: 1.09em;
+}
+#drills #truckTest {
+  border-color: #ffcf66;
+  color: #ffcf66;
+  background: #ffc95219;
+}
+#drills #truckTest:hover {
+  color: #151818;
+  background: #ffcf66;
+}
+@media (max-height: 465px) and (orientation: landscape) {
+  #blockMap {
+    --planSize: min(68vh, 46vw);
+  }
+  #legend {
+    width: min(43vw, 275px);
+  }
+  #routeCaption {
+    margin-top: 5px;
+  }
+  #destinations > * {
+    min-height: clamp(21px, 6vh, 26px);
+  }
+  #job {
+    margin-top: 0.42em;
+  }
+}
+@media (orientation: portrait) {
+  #job {
+    font-size: 10px;
+    letter-spacing: 0;
+  }
+  #blockMap {
+    --planSize: min(40vh, 80vw);
+  }
+  #routeCaption {
+    font-size: 11px;
+  }
+}
+</style>
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute" aria-hidden="true">
+<defs>
+<symbol id="play" viewBox="0 0 24 24"><path d="M6 3v18l15-9z" stroke-linejoin="round" fill="currentColor"/></symbol>
+<symbol id="plan" viewBox="0 0 24 24"><path d="M2 5l6.7-3 6.6 3L22 2v17l-6.7 3-6.6-3L2 22zM8.7 2v17m6.6-14v17"/></symbol>
+<symbol id="location"  viewBox="0 0 24 24"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.7"/></symbol>
+<symbol id="pause" viewBox="0 0 24 24"><path d="M8 4v16m8-16v16" stroke-width="4"/></symbol>
+<symbol id="expand" viewBox="0 0 24 24"><path d="M3 9V4h6m6 0h6v5m0 6v5h-6m-6 0H3v-5"/></symbol>
+<symbol id="shrink" viewBox="0 0 24 24"><path d="M9 3v6H3m18 0h-6V3m0 18v-6h6M3 15h6v6"/></symbol>
+<symbol id="speaker" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3zM16 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/></symbol>
+<symbol id="muted" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3zM16 9l6 6m0-6-6 6"/></symbol>
+<symbol id="scope" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 1v6m0 10v6M1 12h6m10 0h6"/><circle cx="12" cy="12" r="1"/></symbol>
+<symbol id="adjust" viewBox="0 0 24 24"><path d="M2 7h3m5 0h12M2 17h12m5 0h3"/><circle cx="7.5" cy="7" r="2.5"/><circle cx="16.5" cy="17" r="2.5"/></symbol>
+<symbol id="key" viewBox="0 0 24 24"><rect x="1" y="5" width="22" height="14" rx="1"/><path d="M5 9h.2m3.3 0h.2m3.2 0h.2m3.3 0h.2m3.2 0h.2M5 12h.2m3.3 0h.2m3.2 0h.2m3.3 0h.2m3.2 0h.2M8 15.4h8"/></symbol>
+<symbol id="return" viewBox="0 0 24 24"><path d="M6 4v6h6M6 10a8 8 0 1 1 0 7"/></symbol>
+<symbol id="back" viewBox="0 0 24 24"><path d="M10 5 3 12l7 7M3 12h18"/></symbol>
+<symbol id="close" viewBox="0 0 24 24"><path d="M5 5l14 14M5 19 19 5"/></symbol>
+<symbol id="bolt" viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 10-13h-8z" fill="currentColor"/></symbol>
+<symbol id="skull" viewBox="0 0 24 24"><path d="M8 21v-3l-4-2V9l3-5 5-1 5 1 3 5v7l-4 2v3zM8 11l2 1m6-1-2 1m-2 7v2"/></symbol>
+<symbol id="ladder" viewBox="0 0 24 24"><path d="M6 2v20M18 2v20M6 5h12M6 10h12M6 15h12M6 20h12"/></symbol>
+<symbol id="serviceKey" viewBox="0 0 24 24"><path d="M12 11a5.6 5.6 0 1 0-3 2.9L16.1 21H21v-4h-3v-3h-3z"/><circle cx="7" cy="7" r="1"/></symbol>
+<symbol id="fist" viewBox="0 0 24 24"><path d="M7.1 11.8V6.4a1.8 1.8 0 0 1 3.6 0v3.4-5.6a1.8 1.8 0 0 1 3.6 0v5.4-4.4a1.8 1.8 0 0 1 3.6 0v5.2-3a1.8 1.8 0 0 1 3.6 0v5.9q0 2-1.5 3.8L18.6 19v2.4H8.3v-2.3l-4.8-5a3.1 3.1 0 0 1-.7-2V9.8a1.7 1.7 0 0 1 3.2-.7l1.8 2.8h4.6a1.6 1.6 0 0 1 0 3.2h-2.3M8 18.9h10.7"/></symbol>
+<symbol id="climb" viewBox="0 0 24 24"><path d="M2 21h6v-7h7V7h7M3 4h7v7M10 4l-7 7" transform="translate(0 -1) scale(1 1.05)"/></symbol>
+<symbol id="jump" viewBox="0 0 24 24"><path d="M12 18V3m-7 7 7-7 7 7M4 21h16"/></symbol>
+<symbol id="crouch" viewBox="0 0 24 24"><path d="M12 3v14m-7-7 7 7 7-7M4 21h16"/></symbol>
+</defs></svg>
+<canvas id="view" aria-label="Mercer Street, Millhaven"></canvas>
+<div id="shade"></div><div id="damage"></div><div id="grain"></div>
+<div id="hud" hidden>
+  <div id="wavePanel"><div class="waveLine"><span class="rake"></span><b id="wave"></b></div><div class="label"><svg><use href="#skull"/></svg><span id="left"></span></div><div class="label" id="area"></div><div id="job" hidden><svg><use href="#serviceKey"/></svg><span></span></div></div>
+  <div id="callout"></div>
+  <canvas id="direction" width="360" height="360"></canvas>
+  <div id="reticle"><i></i><i></i><i></i><i></i></div><div id="hitmark">×</div>
+  <div id="actionCue" hidden><svg><use href="#climb"/></svg><span></span></div>
+  <div id="loadingCell" hidden>RECHARGING<div><i></i></div></div>
+  <div id="hpPanel"><div class="stat"><span class="cross"></span><b id="hp">100</b></div><div id="health"><div></div></div></div>
+  <div id="powerPanel"><div class="stat"><svg><use href="#bolt"/></svg><b id="charge">24</b><span id="capacity">/ 24</span></div><div class="label">ARC PROJECTOR</div></div>
+  <div id="help"></div>
+  <div id="touch">
+    <div id="stick"><i></i></div>
+    <button id="fire" aria-label="Fire"><svg><use href="#bolt"/></svg></button>
+    <button id="meleeBtn" aria-label="Melee attack"><svg><use href="#fist"/></svg></button>
+    <button id="jumpBtn" aria-label="Jump"><svg><use href="#jump"/></svg></button>
+    <button id="aimBtn" aria-label="Toggle aim"><svg><use href="#scope"/></svg></button>
+    <button id="duckBtn" aria-label="Toggle crouch"><svg><use href="#crouch"/></svg></button>
+    <button id="reloadBtn" aria-label="Recharge"><svg><use href="#return"/></svg></button>
+  </div>
+  <button id="summon" class="minor" hidden><svg><use href="#skull"/></svg>Spawn infected</button>
+</div>
+<main id="overlay">
+  <div class="location label"><svg><use href="#location"/></svg>Millhaven, NJ<span></span>02:17 AM</div>
+  <section id="home">
+    <h1><canvas id="title" width="1560" height="806" role="img" aria-label="Dead Current">Dead Current</canvas></h1>
+    <div id="chapter">The Blackout</div>
+    <div class="actions">
+      <button class="primary" id="start"><svg><use href="#play"/></svg>Start survival<i></i></button>
+      <button id="field"><svg><use href="#scope"/></svg>Field test</button>
+      <button data-panel="options"><svg><use href="#adjust"/></svg>Settings</button>
+    </div>
+  </section>
+  <section id="intermission" hidden>
+    <div class="kicker" id="runName"></div>
+    <h2 id="endTitle">Paused</h2>
+    <div id="results"></div>
+    <div class="actions">
+      <button class="primary" id="continue"><svg><use href="#play"/></svg><span>Resume</span><i></i></button>
+      <button id="again"><svg><use href="#return"/></svg><span>Restart run</span></button>
+      <button data-panel="options"><svg><use href="#adjust"/></svg>Settings</button>
+      <button id="mainMenu"><svg><use href="#back"/></svg>Main menu</button>
+    </div>
+  </section>
+  <footer><span>V0.02.3</span><span class="rule"></span><button id="mapLink"><svg><use href="#plan"/></svg>Block map</button><button data-panel="controls"><svg><use href="#key"/></svg>Controls</button></footer>
+</main>
+<div id="tools">
+  <output id="fps" hidden></output>
+  <button id="mute" title="Mute sound" aria-label="Mute sound"><svg><use href="#speaker"/></svg></button>
+  <button id="fullscreen" title="Full screen" aria-label="Full screen"><svg><use href="#expand"/></svg></button>
+  <button id="mapBtn" title="Block map (M)" aria-label="Block map" hidden><svg><use href="#plan"/></svg></button>
+  <button id="pauseBtn" title="Pause" aria-label="Pause" hidden><svg><use href="#pause"/></svg></button>
+</div>
+<dialog id="blockMap" aria-labelledby="planTitle">
+  <div id="mapHeader"><h3 id="planTitle">Millhaven <span>/ Block 04</span></h3><button id="mapReturn" autofocus><svg><use href="#back"/></svg><span>Back</span></button></div>
+  <div id="mapContents">
+    <div id="mapBody"><canvas id="floorPlan" aria-label="Mercer Street and six passages to Service Alley and the Utility Yard"></canvas><div id="routeCaption" hidden><svg><use href="#serviceKey"/></svg><b></b></div></div>
+    <div id="legend"><div id="where"></div><div id="destinations"></div><div id="mapHelp"></div><div id="drills" hidden><button id="practice" aria-label="Climb + melee drill"><svg><use href="#fist"/></svg>Climb + melee</button><button id="truckTest" hidden><svg><use href="#serviceKey"/></svg>Truck 04</button></div></div>
+  </div>
+</dialog>
+<dialog id="dialog">
+  <button id="closeDialog" aria-label="Close"><svg><use href="#close"/></svg></button>
+  <div id="options" hidden>
+    <h3>Settings</h3>
+    <label>Graphics<select id="quality"><option value="0">Low</option><option value="1">Medium</option><option value="2">High</option></select></label>
+    <label>Look sensitivity<input type="range" id="sens" min="25" max="225" step="5"></label>
+    <label>Volume<input type="range" id="vol" min="0" max="100" step="1"></label>
+    <label>Rain<input type="checkbox" id="rain"></label>
+    <label>Camera bob<input type="checkbox" id="bob"></label>
+    <label>Show FPS<input type="checkbox" id="meter"></label>
+    <button class="minor" id="defaults">Restore defaults</button>
+  </div>
+  <div id="controls" hidden>
+    <h3>Controls</h3>
+    <p>Survive three waves in Millhaven. Use the six passages off Mercer Street to circle the block. Health and charge return between waves. In Field Test, use the map to jump between locations and practice without taking damage.</p>
+    <p>Face a ledge and press Jump when the climb prompt appears. Start at the front of a van, then jump again from the hood. Infected can follow you up.</p>
+    <p>Face the rungs and move forward or press Jump to take a ladder one floor. Release forward on arrival before changing direction.</p>
+    <p>Keys are collected automatically. Equipment upgrades last for the current run.</p>
+    <p>Tap melee for one punch or hold to repeat. A hit interrupts an infected’s attack. Two hits take down a full-health infected. Try the drill in Field Test’s block map.</p>
+    <div id="deskHelp">
+      <dl><dt>Move / look</dt><dd>W A S D &nbsp; / &nbsp; Mouse</dd><dt>Sprint / crouch</dt><dd>Shift &nbsp; / &nbsp; C</dd><dt>Jump / climb</dt><dd>Space</dd><dt>Melee</dt><dd>V, E or middle click</dd><dt>Fire / aim</dt><dd>Left / right click</dd><dt>Recharge</dt><dd>R</dd><dt>Block map</dt><dd>M</dd><dt>Pause</dt><dd>Esc or P</dd><dt>Spawn in Field Test</dt><dd>F</dd></dl>
+      <p>Without mouse capture, drag to look and press X to fire. Arrow keys also turn and tilt the camera.</p>
+    </div>
+    <div id="mobileHelp"><p>Drag the left stick to move. Push to the edge to sprint. Swipe the scene to look, or drag on the lightning button to aim while firing.</p>
+    <dl><dt>Fire</dt><dd><svg><use href="#bolt"/></svg></dd><dt>Toggle aim</dt><dd><svg><use href="#scope"/></svg></dd><dt>Recharge</dt><dd><svg><use href="#return"/></svg></dd><dt>Jump or climb / crouch</dt><dd><svg><use href="#jump"/></svg> <svg><use href="#crouch"/></svg></dd><dt>Melee</dt><dd><svg><use href="#fist"/></svg></dd></dl>
+    <p>Tap the folded map to pause and see your position. Landscape gives the widest view.</p></div>
+  </div>
+</dialog>
+<div id="boot" role="status" aria-live="polite">
+  <div class="boot-panel">
+    <div class="boot-brand"><svg><use href="#bolt"/></svg>Dead Current <small>V0.02.3</small></div>
+    <div id="bootStage">Open the game in a browser</div>
+    <div class="boot-meter" hidden><div></div></div>
+    <p id="bootDetail">This preview hasn’t started the game. On iPhone, open the private play link in Safari while signed into ChatGPT.</p>
+    <div class="boot-actions">
+      <a id="browserLink" href="https://dead-current-millhaven.meta7r0n.chatgpt.site/">Open private game</a>
+      <button id="retryBoot" hidden>Retry</button>
+      <button id="safeBoot" hidden>Use low graphics</button>
+    </div>
+  </div>
+</div>
+<script src="./start-0023.js"></script>
+<script defer src="./game-0023.js"></script>
+</body></html>

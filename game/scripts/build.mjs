@@ -1,0 +1,41 @@
+import { build } from 'esbuild'
+import fs from 'node:fs'
+const compiled = await build({
+  entryPoints: ['src/main.ts'],
+  bundle: true,
+  format: 'iife',
+  target: 'es2020',
+  minify: true,
+  legalComments: 'inline',
+  write: false,
+})
+const game =
+  '/*!\n' + fs.readFileSync('node_modules/three/LICENSE', 'utf8') + '*/\n' + compiled.outputFiles[0].text
+const startup = fs.readFileSync('scripts/start.js', 'utf8')
+const css = fs.readFileSync('src/style.css', 'utf8')
+const html = fs.readFileSync('index.html', 'utf8')
+const cssTag = '<link rel="stylesheet" href="./src/style.css">'
+const startTag = '<script src="./scripts/start.js"></script>'
+const gameTag = '<script type="module" src="./src/main.ts"></script>'
+for (const part of [cssTag, startTag, gameTag])
+  if (!html.includes(part)) throw Error('Build tag missing ' + part)
+const inline = (js) => '<script>' + js.replace(/<\/script/gi, '<\\/script') + '</script>'
+fs.mkdirSync('dist', { recursive: true })
+const offline = html
+  .replace(cssTag, () => '<style>' + css + '</style>')
+  .replace(startTag, () => inline(startup))
+  .replace(gameTag, () => inline(game))
+fs.writeFileSync('dist/Dead-Current-v0.02.3.html', offline)
+if (process.argv.includes('--site')) {
+  const dir = '../dist/'
+  fs.mkdirSync(dir, { recursive: true })
+  fs.writeFileSync(dir + 'game-0023.js', game)
+  fs.writeFileSync(dir + 'start-0023.js', startup)
+  fs.writeFileSync(
+    dir + 'index.html',
+    html
+      .replace(cssTag, () => '<style>' + css + '</style>')
+      .replace(startTag, '<script src="./start-0023.js"></script>')
+      .replace(gameTag, '<script defer src="./game-0023.js"></script>'),
+  )
+}

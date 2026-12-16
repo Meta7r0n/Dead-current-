@@ -1,0 +1,103 @@
+// Authoritative ground plan, measured in metres. +X east, -Z north.
+// Every opening and obstacle is shared by rendering, collision, the map and navigation.
+export type Point = { x: number; z: number }
+export type Rect = Point & { w: number; d: number; h: number }
+export const bounds = { west: -27.5, east: 27.5, north: -31, south: 22 }
+export const doors = [
+  { id: 'rialto', side: -1, z: -12, size: 3.8, label: 'Rialto' },
+  { id: 'diner', side: -1, z: 2, size: 3.6, label: 'Night Owl' },
+  { id: 'auto', side: -1, z: 16, size: 4.6, label: 'Auto shop' },
+  { id: 'garage', side: 1, z: -17, size: 8.6, label: 'Parking' },
+  { id: 'hotel', side: 1, z: -3, size: 3.6, label: 'Laurel Hotel' },
+  { id: 'pharm', side: 1, z: 11, size: 3.8, label: 'Pharmacy' },
+]
+export const places = [
+  { name: 'Mercer Street', short: 'Mercer', x: -0.55, z: 12, yaw: 0, color: '#e8cab1' },
+  { name: 'Night Owl Diner', short: 'Diner', x: -14.75, z: 3.65, yaw: 0.02, color: '#7fe2d5' },
+  { name: 'Rialto Arcade', short: 'Rialto', x: -11.5, z: -12, yaw: -Math.PI / 2, color: '#ffac7e' },
+  { name: 'Service Alley', short: 'Alley', x: -21.2, z: 12.9, yaw: -0.18, color: '#83c2cb' },
+  { name: 'East End Auto', short: 'Auto', x: -11.45, z: 16, yaw: -Math.PI / 2, color: '#c2bd98' },
+  { name: 'Laurel Hotel', short: 'Hotel', x: 12.75, z: -3.7, yaw: 2.86, color: '#ffb262' },
+  { name: 'Parking Garage', short: 'Garage', x: 11.6, z: -17, yaw: 1.49, color: '#9ccaff' },
+  { name: 'Utility Yard', short: 'Yard', x: 20.65, z: 12.8, yaw: 0.21, color: '#e9c86f' },
+  { name: 'Pharmacy Walk', short: 'Walk', x: 11.6, z: 11, yaw: Math.PI / 2, color: '#a9e4ae' },
+]
+export function areaAt({ x, z }: Point) {
+  if (Math.abs(x) < 10) return 0
+  if (x < 0) return x < -18.5 ? 3 : z < -5 ? 2 : z > 9 ? 4 : 1
+  return z < -10 ? 6 : x > 18.5 ? 7 : z < 4 ? 5 : 8
+}
+export const walls: (Rect & { finish: 'brick' | 'shop' | 'rear' | 'partition' | 'concrete' })[] = []
+function wall(
+  x1: number,
+  x2: number,
+  z1: number,
+  z2: number,
+  finish: (typeof walls)[number]['finish'] = 'brick',
+  h = 4.18,
+) {
+  walls.push({ x: (x1 + x2) / 2, z: (z1 + z2) / 2, w: x2 - x1, d: z2 - z1, finish, h })
+}
+wall(-27.5, -10, -31, -19, 'brick', 10)
+wall(-27.5, -10, 19, 22, 'brick', 10)
+wall(10, 27.5, -31, -24, 'concrete', 9)
+wall(10, 27.5, 18, 22, 'brick', 9)
+// West and east crossings through the bases of the original buildings.
+for (const door of doors) {
+  const lo = door.z - door.size / 2,
+    hi = door.z + door.size / 2
+  const left = door.side < 0,
+    x1 = left ? -18.5 : 10,
+    x2 = left ? -10 : 18.5
+  const start = Math.max(door.z - 7, left ? -19 : -24),
+    end = Math.min(door.z + 7, left ? 19 : 18)
+  if (['auto', 'rialto', 'pharm'].includes(door.id)) {
+    wall(x1, x2, start, lo, 'partition')
+    wall(x1, x2, hi, end, 'partition')
+  } else {
+    for (const front of [true, false]) {
+      if (!front && door.id === 'garage') continue
+      const x = left === front ? x2 - 0.34 : x1
+      wall(x, x + 0.34, start, lo, front ? 'shop' : 'rear')
+      wall(x, x + 0.34, hi, end, front ? 'shop' : 'rear')
+    }
+  }
+}
+wall(-18.5, -10, -5.04, -4.75, 'partition')
+wall(-18.5, -10, 8.75, 9.05, 'partition')
+wall(10, 18.5, -10.16, -9.8, 'partition')
+wall(10, 18.5, 3.75, 4.08, 'partition')
+export const fitted = [
+  { kind: 'counter', x: -16.4, z: -1.94, w: 1.12, d: 4.56, h: 1.22 },
+  { kind: 'shelf', x: -14.38, z: -4.48, w: 6.88, d: 0.53, h: 2.45 },
+  { kind: 'booth', x: -11.52, z: -1.96, w: 2.16, d: 3.17, h: 1.31 },
+  { kind: 'booth', x: -11.52, z: 6.12, w: 2.16, d: 3.17, h: 1.31 },
+  { kind: 'booth', x: -17.02, z: 6.12, w: 2.14, d: 3.17, h: 1.31 },
+  { kind: 'jukebox', x: -14.3, z: 8.26, w: 1.12, d: 0.83, h: 1.83 },
+  { kind: 'desk', x: 14.13, z: 1.24, w: 4.71, d: 1.14, h: 1.25 },
+  { kind: 'mail', x: 14.19, z: 3.43, w: 5.6, d: 0.55, h: 2.7 },
+  { kind: 'sofa', x: 14.35, z: -8.91, w: 3.55, d: 1.1, h: 1.16 },
+  { kind: 'table', x: 14.25, z: -6.88, w: 1.9, d: 1, h: 0.67 },
+  ...[11.43, 17.05].flatMap((x) =>
+    [-6.02, -0.06].map((z) => ({ kind: 'column', x, z, w: 0.78, d: 0.78, h: 4.2 })),
+  ),
+  ...[17.7, 24.55].flatMap((x) =>
+    [-21.2, -12.6].map((z) => ({ kind: 'pillar', x, z, w: 0.95, d: 0.95, h: 4.35 })),
+  ),
+  { kind: 'island', x: 22.74, z: -3.2, w: 3.5, d: 6.9, h: 3.46 },
+  { kind: 'crate', x: 26.38, z: 5.9, w: 2.06, d: 3.14, h: 1.56 },
+  { kind: 'crate', x: -26.35, z: -7.8, w: 2.14, d: 3.2, h: 1.56 },
+  { kind: 'crate', x: -19.78, z: 8.25, w: 2.46, d: 2.7, h: 1.56 },
+  { kind: 'crate', x: -23.75, z: 4.1, w: 1.82, d: 1.77, h: 1.56 },
+]
+export const portals: Point[] = [
+  ...[-8.4, 0, 8.4].flatMap((x) => [-30.4, 21.4].map((z) => ({ x, z }))),
+  ...[-9.35, 9.35].flatMap((x) => [-21, -6, 12].map((z) => ({ x, z }))),
+  { x: -26.7, z: -18.3 },
+  { x: -26.8, z: 17.8 },
+  { x: -27, z: 0 },
+  { x: 26.7, z: -22.75 },
+  { x: 26.7, z: 16.6 },
+  { x: 26.7, z: 1.5 },
+]
+export const ground = (x: number) => Math.max(0, Math.min(0.15, (Math.abs(x) - 6.1) * 0.25))
