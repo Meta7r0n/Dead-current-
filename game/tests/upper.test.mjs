@@ -148,7 +148,8 @@ test('all upper rooms have a working door, side walls, overhead clearance and a 
     walk(g, 0.37)
     assert.ok(g.p.y > DECK && g.p.y + g.p.eye < DECK + 2.81)
     walk(g, 0.52)
-    walk(g, 1.31, { forward: -1 })
+    // The expanded stockroom has a longer walk back to the street door.
+    walk(g, (Math.abs(g.p.x) - 8.65) / 4.1, { forward: -1 })
     assert.equal(g.standing()?.host.kind, 'awning')
   }
 })

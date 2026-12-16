@@ -1,4 +1,4 @@
-import { buildEscapes, serviceItems, serviceRoom, utilityDetails } from './access.ts'
+import { buildEscapes, serviceItems, dispatchRoom, utilityDetails } from './access.ts'
 import { DECK, EDGE, FACE } from './upper.ts'
 import { saloon } from './cars.ts'
 import { buildDistrict } from './district.ts'
@@ -91,6 +91,11 @@ export function streetSigns(compact = false) {
   panel('dispatch', 225, 952, 673, 78, 'D I S P A T C H', '#ffce71', '#352915')
   panel('stockroom', 915, 952, 735, 78, 'S T O C K R O O M', '#94fbe2', '#183c38')
   panel('unit', 748, 1040, 284, 170, '04', '#fbca51', '#183035', false)
+  panel('prescriptions', 1161, 0, 318, 100, 'Rx  PICKUP', '#cffff1', '#10473f', false)
+  panel('firstAid', 1161, 110, 318, 100, 'FIRST AID', '#eaffee', '#216053', false)
+  panel('stairs', 1660, 951, 382, 78, 'STAIRS  /  02', '#ffe0a5', '#513116', false)
+  panel('floorTwo', 1258, 245, 232, 201, '02', '#ffcf7c', '#233334', false)
+  panel('supply', 1778, 1370, 260, 93, 'SUPPLY', '#dcffeb', '#1e453f', false)
   const map = new T.CanvasTexture(ctx.canvas)
   map.anisotropy = compact ? 1 : 4
   return { map, uv }
@@ -187,7 +192,12 @@ export async function city(
     const top = levels * 3.28 + 4.6
     const tone = type === 'hotel' ? 0x94816d : 0x6d6a65
     const bottom = opening ? 3.45 : 0
-    if (room) serviceRoom(b, uv, type === 'diner', top, bottom, color)
+    const pharmacy = room && type === 'pharm'
+    if (pharmacy) {
+      // The lower two storeys and the cut through their floor are built in world space.
+      const roof = DECK + 0.15 + 2.8
+      b.b(0, (top + roof) / 2, -4.08, w, top - roof, 8.16, color, BRICK)
+    } else if (room) dispatchRoom(b, uv, top, bottom, color)
     else b.b(0, (top + bottom) / 2, -4.08, w, top - bottom, 8.16, color, BRICK)
     b.b(0, opening ? 3.59 : 2, 0.05, w, opening ? 0.84 : 4.01, 0.21, iron, STONE)
     for (const y of [3.97, 4.25, top - 0.68, top - 0.24, top]) {
@@ -199,7 +209,7 @@ export async function city(
       space = w / count
     for (let i = 0; i < count; i++) {
       const x = (i + 0.5) * space - w / 2
-      if (!opening || Math.abs(x) - space / 2 >= opening / 2 - 0.05) {
+      if (!pharmacy && (!opening || Math.abs(x) - space / 2 >= opening / 2 - 0.05)) {
         b.b(x - space / 2, 2, 0.25, 0.34, 4.08, 0.58, tone, STONE)
         b.b(x, 1.74, 0.175, space - 0.38, 2.84, 0.094, 0x10151d, GLASS)
         for (let j = -1; j <= 1; j++) b.b(x + (j * (space - 0.45)) / 2, 1.72, 0.239, 0.065, 2.91, 0.08, alloy)
@@ -276,6 +286,11 @@ export async function city(
         b.b(x, 3.137, 2.763, w / len, 0.316, 0.147, shade)
       }
       b.b(0, 3.67, 2.768, w - 0.41, 0.793, 0.105, 0x20242c)
+      if (room && type === 'pharm')
+        for (const a of [-1, 1]) {
+          b.b(a * 5.58, 3.66, 2.839, 0.53, 0.15, 0.072, 0x78ffd8, LIT)
+          b.b(a * 5.58, 3.66, 2.837, 0.15, 0.53, 0.068, 0x78ffd8, LIT)
+        }
       b.label(0, 3.656, 2.836, Math.min(w - 0.6, type === 'diner' ? 5.6 : 7.9), 0.706, uv[type])
       if (type === 'diner') {
         for (const h of [3.21, 4.09]) b.b(0, h, 2.837, w - 0.28, 0.049, 0.061, 0x51ffff, LIT)

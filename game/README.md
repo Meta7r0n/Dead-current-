@@ -1,12 +1,18 @@
 # Dead Current • The Blackout
 
-**v0.02.3 / Above Mercer Street** is a single-player, first-person survival prototype set in downtown Millhaven, NJ. The build is a complete three-wave encounter with an optional endless continuation.
+**v0.02.4 / Mercer Pharmacy** is a single-player, first-person survival prototype set in downtown Millhaven, NJ. The build is a complete three-wave encounter with an optional endless continuation.
 
 ## Walking the block
 
 Six routes connect Mercer Street to two back lanes. On the west side, walk through the Rialto, follow Service Alley south, then return through East End Auto. The Night Owl Diner cuts across the middle. On the east side, head through the garage, circle the utility yard and return via Pharmacy Walk. The Laurel Hotel lobby gives you another way back to the street.
 
 Press M or tap the folded map to pause and see your position. In Field Test, selecting a numbered destination clears the practice targets, restores the projector and puts you at that location. In Survival you travel on foot. Both modes use the same map.
+
+## Mercer Pharmacy
+
+In Field Test, choose **Block map → 9 Pharmacy Walk** to face all three bays from across the street. The shutters start raised. On the left, you can circle the display aisle, pass behind the counter and cut through either opening into the middle passage. The yellow collection tray is empty and reserved for a future pickup.
+
+The middle bay still leads to the Utility Yard. Walk or sprint through the right bay and up the stairs, then turn left at the 02 sign. The larger stockroom opens onto the east awning. To return, follow the low wall back to the landing and walk down. Infected can use both the stairs and the exterior routes.
 
 ## Above Mercer Street
 
@@ -83,6 +89,7 @@ Use `npm run build -- --site` from the game folder to also emit a static site in
 | src/sim.ts | Fixed 90 Hz simulation, movement, shared navigation field, hits, waves, outcomes |
 | src/traverse.ts | Surface heights, ledge detection, climbs, collision and landing |
 | src/upper.ts | Awnings, rooms, fire escapes, ride paths and pursuit across floors |
+| src/pharmacy.ts | Open storefronts, shelves, pharmacy counter, stairwell and upstairs stockroom |
 | src/access.ts | Walkable decks, doors, utility vehicle detailing and mission objects |
 | src/hands.ts | First-person glove and sleeve animation for climbs and punches |
 | src/block.ts and src/plan.ts | Shared wall and furniture layout, destination points, map drawing |
@@ -101,4 +108,4 @@ Use `npm run build -- --site` from the game folder to also emit a static site in
 
 One connected city block with nine landmarks, one fictional arc projector, three visual variations of a common infected and synthesized sound. The art, lettering, effects and models are authored in code. Three.js is bundled under its MIT license. Colliders are simplified boxes and character hit volumes. Navigation uses a shared grid. The two upper rooms and all exterior fire escapes are open. Building rooftops, other upper rooms and power equipment remain scenery. Fire is decorative.
 
-This release keeps the original three waves and one fictional arc projector. More weapons and the full art review remain future work. Earlier builds are preserved at /v0022.html, /v0021.html, /v002.html and /v0011.html.
+This release keeps the original three waves and one fictional arc projector. More weapons and the full art review remain future work. Earlier builds are preserved at /v0023.html, /v0022.html, /v0021.html, /v002.html and /v0011.html.

@@ -2,6 +2,8 @@ import {
   DECK,
   EDGE,
   upperMove,
+  stairHeight,
+  stepFloor,
   upperFloor,
   catchAwning,
   rideStep,
@@ -9,7 +11,7 @@ import {
   facade,
   type Ride,
 } from './upper.ts'
-import { type Point, type Rect, ground, areaAt, bounds, fitted, walls } from './block.ts'
+import { type Point, type Rect, ground, areaAt, rx, onStairs, bounds, fitted, walls } from './block.ts'
 export const clamp = (n: number, a: number, b: number) => Math.max(a, Math.min(b, n))
 export const props = [
   { kind: 'car', x: 14.03, z: -21.29, w: 2.15, d: 4.7, h: 1.5 },
@@ -107,6 +109,7 @@ export function clear(a: Point, b: Point, r: number, above = 0) {
   return true
 }
 export function feet(p: Point, r: number, top = Infinity): Surface | undefined {
+  if (onStairs(p)) return stepFloor(p.x)
   if (top >= DECK && Number.isFinite(top)) {
     const upper = upperFloor({ ...p, y: top }, r)
     if (upper) return upper
@@ -121,7 +124,24 @@ function solid(b: Surface, y: number) {
   return !b.label || b.h > y + EPS
 }
 export function move(p: Body, dx: number, dz: number, r: number) {
-  if (p.y >= DECK) return upperMove(p, dx, dz, r)
+  // A grounded actor follows the flight in either direction. Free movement
+  // and gravity stay active in midair, including jumps across the top step.
+  const wasOn = onStairs(p)
+  if (wasOn) {
+    p.x += dx
+    p.z = clamp(p.z + dz, rx.north + r, rx.south - r)
+  } else if (p.y >= DECK) upperMove(p, dx, dz, r)
+  else groundMove(p, dx, dz, r)
+  if (wasOn || onStairs(p)) {
+    const h = stairHeight(p.x)
+    if (p.grounded || p.y <= h) {
+      p.y = h
+      p.vy = 0
+      p.grounded = true
+    }
+  }
+}
+function groundMove(p: Body, dx: number, dz: number, r: number) {
   const { north, south, east, west } = bounds
   p.x = clamp(p.x + dx, west + r, east - r)
   if (p.y > 1.56 && Math.abs(p.x) < 10 && Math.abs(p.x) > EDGE - r) p.x = Math.sign(p.x) * (EDGE - r)
@@ -134,7 +154,7 @@ export function move(p: Body, dx: number, dz: number, r: number) {
 // Only the first surface in the direction of travel can be grabbed. Check the full
 // body-width approach so a corner cannot pull the player through an adjacent wall.
 export function ledge(p: Body, dx: number, dz: number, r = 0.32, reach = 0.83, maxRise = 1.68): Ledge | null {
-  if (p.y >= DECK) return null
+  if (p.y >= DECK || onStairs(p)) return null
   const lip = catchAwning(p, dx, dz, reach)
   if (lip && lip.surface.h - p.y <= maxRise) return lip
   const len = Math.hypot(dx, dz)
@@ -203,6 +223,12 @@ export function stepClimb(body: Body, dt: number) {
 function ceiling(p: Body) {
   const cap = overhead(p)
   if (cap !== Infinity) return cap + ground(p.x)
+  if (
+    p.x > 9.5 &&
+    p.x < 10.58 &&
+    ((p.z >= rx.storeNorth && p.z <= rx.storeSouth) || (p.z >= rx.north && p.z <= rx.south))
+  )
+    return 2.6
   const a = areaAt(p)
   if (a === 6) return 2.82
   if (a === 5 || a === 1) return 2.62

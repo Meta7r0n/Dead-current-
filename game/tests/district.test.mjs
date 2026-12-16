@@ -61,9 +61,11 @@ test('map travel only works in Field Test and resets practice targets', () => {
       g.summon()
       assert.equal(g.relocate(i), field)
       if (field) {
-        assert.equal(g.p.x, place.x)
+        const arrival = place.arrival ?? place
+        assert.equal(g.p.x, arrival.x)
+        assert.equal(g.p.z, arrival.z)
         assert.equal(g.remaining, 0)
-        assert.equal(g.p.yaw, place.yaw)
+        assert.equal(g.p.yaw, arrival.yaw)
       } else assert.equal(g.p.z, 12)
     }
   }

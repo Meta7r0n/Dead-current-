@@ -1,6 +1,7 @@
 import type * as T from 'three'
 import { Batch, BRICK, GLASS, STONE, LIT, FABRIC, TILE } from './art.ts'
-import { doors, walls, fitted } from './block.ts'
+import { buildPharmacy } from './pharmacy.ts'
+import { doors, walls, fitted, rx } from './block.ts'
 import { random } from './sim.ts'
 type Glow = (x: number, y: number, z: number, size: number, color: number, strength?: number) => void
 const pi = Math.PI,
@@ -46,7 +47,13 @@ export function buildDistrict(
   }
   for (const s of [-1, 1]) {
     b.b(18.93 * s, 0.052, -4.5, 17.23, 0.173, 53, 0x605e5b, STONE)
-    b.b(14.25 * s, 3.62, -4.5, 8.5, 0.36, 53, 0x484745, STONE)
+    if (s < 0) b.b(14.25 * s, 3.62, -4.5, 8.5, 0.36, 53, 0x484745, STONE)
+    else
+      for (const [start, end] of [
+        [-31, rx.north],
+        [rx.south, 22],
+      ])
+        b.b(14.25, 3.62, (start + end) / 2, 8.5, 0.36, end - start, 0x484745, STONE)
     b.b(18.49 * s, 8.9, -4.5, 0.18, 10, 53, 0x674b43, BRICK)
     for (const z of [-16, -9, -2, 5, 12, 17]) {
       for (const y of [5.9, 9.2, 12.5]) {
@@ -89,6 +96,10 @@ export function buildDistrict(
       } else b.label(s * 10.23, 3.29, z, 1.21, 0.42, uv.st, (s * pi) / 2)
       glow(x * s, 2.9, z, 3, color, 0.35)
     }
+    if (id === 'pharm') {
+      buildPharmacy(world, material, uv, glow)
+      continue
+    }
     if (garage || hotel || diner) continue
     // Through passages. The Rialto has a marquee and ticket posters, the others have recessed shutters.
     const rialto = id === 'rialto'
@@ -108,15 +119,7 @@ export function buildDistrict(
         b.b(s * 14.25, 1.58, edge - a * 0.016, 5.61, 2.84, 0.042, 0x454a4b)
         for (let j = 0; j < 18; j++)
           b.b(s * 14.25, 0.25 + j * 0.151, edge - a * 0.055, 5.61, 0.024, 0.036, 0x757877)
-        b.label(
-          s * 14.25,
-          1.65,
-          edge - a * 0.083,
-          1.72,
-          0.42,
-          uv[id === 'pharm' ? 'pharm' : 'shop'],
-          a === 1 ? pi : 0,
-        )
+        b.label(s * 14.25, 1.65, edge - a * 0.083, 1.72, 0.42, uv.shop, a === 1 ? pi : 0)
       }
       for (const t of [11.97, 14.25, 16.53]) {
         b.b(s * t, 3.26, edge - a * 0.29, 0.12, 0.18, 0.15, iron)

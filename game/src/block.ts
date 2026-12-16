@@ -3,6 +3,35 @@
 export type Point = { x: number; z: number }
 export type Rect = Point & { w: number; d: number; h: number }
 export const bounds = { west: -27.5, east: 27.5, north: -31, south: 22 }
+// Looking east from Mercer, smaller Z is the shop on the left. The
+// stockroom landing wraps around the far end of the right-hand flight.
+export const rx = {
+  start: 10.62,
+  end: 16.34,
+  north: 13.52,
+  south: 17.28,
+  steps: 22,
+  back: 18.18,
+  front: 10.45,
+  rail: 13.24,
+  stockNorth: 5.46,
+  storeNorth: 4.56,
+  storeSouth: 8.84,
+}
+export const stairMid = (rx.north + rx.south) / 2
+export const onStairs = ({ x, z }: Point) => x >= rx.start && x < rx.end && z > rx.north && z < rx.south
+export const pharmacyCases = [
+  { kind: 'rxShelves', x: 13.68, z: 4.86, w: 6.44, d: 0.6, h: 2.38 },
+  { kind: 'rxIsland', x: 13.39, z: 6.98, w: 2.28, d: 0.7, h: 1.22 },
+  { kind: 'rxCounter', x: 16.1, z: 6.38, w: 0.88, d: 2.44, h: 1.03 },
+  { kind: 'rxDrawers', x: 17.94, z: 6.78, w: 0.48, d: 3.92, h: 2.48 },
+]
+// The counter has an empty tray. An item system can use this anchor later.
+export const pharmacyTray = {
+  x: pharmacyCases[2].x,
+  z: pharmacyCases[2].z + 0.55,
+  y: pharmacyCases[2].h + 0.03,
+}
 export const doors = [
   { id: 'rialto', side: -1, z: -12, size: 3.8, label: 'Rialto' },
   { id: 'diner', side: -1, z: 2, size: 3.6, label: 'Night Owl' },
@@ -20,7 +49,16 @@ export const places = [
   { name: 'Laurel Hotel', short: 'Hotel', x: 12.75, z: -3.7, yaw: 2.86, color: '#ffb262' },
   { name: 'Parking Garage', short: 'Garage', x: 11.6, z: -17, yaw: 1.49, color: '#9ccaff' },
   { name: 'Utility Yard', short: 'Yard', x: 20.65, z: 12.8, yaw: 0.21, color: '#e9c86f' },
-  { name: 'Pharmacy Walk', short: 'Walk', x: 11.6, z: 11, yaw: Math.PI / 2, color: '#a9e4ae' },
+  {
+    name: 'Pharmacy Walk',
+    short: 'Walk',
+    x: 11.6,
+    z: 11,
+    yaw: Math.PI / 2,
+    color: '#a9e4ae',
+    // Field Test frames all three entrances from across Mercer.
+    arrival: { x: 0.35, z: 11, yaw: Math.PI / 2, pitch: 0.013 },
+  },
 ]
 export function areaAt({ x, z }: Point) {
   if (Math.abs(x) < 10) return 0
@@ -51,7 +89,20 @@ for (const door of doors) {
     x2 = left ? -10 : 18.5
   const start = Math.max(door.z - 7, left ? -19 : -24),
     end = Math.min(door.z + 7, left ? 19 : 18)
-  if (['auto', 'rialto', 'pharm'].includes(door.id)) {
+  if (door.id === 'pharm') {
+    wall(10, 18.5, start, rx.storeNorth, 'shop')
+    wall(rx.back, 18.5, rx.storeNorth, lo, 'rear')
+    // Two cut-throughs into the central passage, including one behind the aisle.
+    for (const [l, r] of [
+      [10, 10.51],
+      [12.58, 14.38],
+      [17.36, 18.5],
+    ])
+      wall(l, r, rx.storeSouth, lo, 'partition')
+    wall(10, 18.5, hi, rx.north, 'partition')
+    wall(10, 18.5, rx.south, end, 'shop')
+    wall(rx.end, 18.5, rx.north, rx.south, 'rear', 4.06)
+  } else if (['auto', 'rialto'].includes(door.id)) {
     wall(x1, x2, start, lo, 'partition')
     wall(x1, x2, hi, end, 'partition')
   } else {
@@ -68,6 +119,7 @@ wall(-18.5, -10, 8.75, 9.05, 'partition')
 wall(10, 18.5, -10.16, -9.8, 'partition')
 wall(10, 18.5, 3.75, 4.08, 'partition')
 export const fitted = [
+  ...pharmacyCases,
   { kind: 'counter', x: -16.4, z: -1.94, w: 1.12, d: 4.56, h: 1.22 },
   { kind: 'shelf', x: -14.38, z: -4.48, w: 6.88, d: 0.53, h: 2.45 },
   { kind: 'booth', x: -11.52, z: -1.96, w: 2.16, d: 3.17, h: 1.31 },

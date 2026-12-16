@@ -1,4 +1,14 @@
-import { DECK, upperSolids, upperRoute, approachVehicle, ladderAt, keyPoint, locker } from './upper.ts'
+import {
+  treads,
+  groundEntrance,
+  DECK,
+  upperSolids,
+  upperRoute,
+  approachVehicle,
+  ladderAt,
+  keyPoint,
+  locker,
+} from './upper.ts'
 // Metres, seconds, Y up. This module has no browser or graphics dependencies.
 export const STEP = 1 / 90,
   CAP = 24,
@@ -10,7 +20,7 @@ export function random(seed: number) {
     return seed / 4294967296
   }
 }
-import { areaAt, ground, type Point, type Rect, bounds, portals, places } from './block.ts'
+import { onStairs, areaAt, ground, type Point, type Rect, bounds, portals, places } from './block.ts'
 import {
   blocks,
   clamp,
@@ -206,7 +216,7 @@ function boxDistance(p: Point, y: number, dx: number, dy: number, dz: number, b:
 const streetRoofs = surfaces.filter(
   (b) => Math.abs(b.x) < 6.1 && (b.label === 'Car roof' || b.label === 'Van roof'),
 )
-const solidShots = [...surfaces, ...upperSolids]
+const solidShots = [...surfaces, ...upperSolids, ...treads]
 export class Game {
   task: 'search' | 'carrying' | 'open' = 'search'
   notice = 0
@@ -342,7 +352,7 @@ export class Game {
       )
     if (!spots.length) return false
     // Pick by walkable distance so the next wave doesn't queue up across the map.
-    const goal = p.y >= DECK || p.climb?.ride ? approachVehicle(p, streetRoofs) : p
+    const goal = p.y >= DECK || p.climb?.ride ? (groundEntrance(p) ?? approachVehicle(p, streetRoofs)) : p
     const routes = spots
       .map((o) => ({ o, d: this.flow.distance(o, goal) }))
       .filter((t) => t.d > 0)
@@ -359,7 +369,7 @@ export class Game {
   summon() {
     if (this.mode !== 'field' || this.remaining >= 12) return
     const p = this.p
-    if (p.y >= DECK || p.climb?.ride) {
+    if (p.y >= DECK || onStairs(p) || p.climb?.ride) {
       this.spawn()
       return
     }
@@ -367,6 +377,7 @@ export class Game {
       const x = p.x + d * Math.sin(p.yaw),
         z = p.z - d * Math.cos(p.yaw)
       if (
+        !onStairs({ x, z }) &&
         Math.abs(x) < bounds.east - 0.4 &&
         z > -30.5 &&
         z < 21.5 &&
@@ -384,14 +395,14 @@ export class Game {
     if (this.mode !== 'field' || !Number.isInteger(zone) || !places[zone]) return false
     this.holdRail = 0
     this.notice = 0
-    const { x, z, yaw } = places[zone]
+    const { x, z, yaw } = places[zone].arrival ?? places[zone]
     Object.assign(this.p, {
       x,
       z,
       yaw,
       y: 0,
       vy: 0,
-      pitch: -0.046,
+      pitch: places[zone].arrival?.pitch ?? -0.046,
       grounded: true,
       hurt: 0,
       kick: 0,
@@ -723,7 +734,10 @@ export class Game {
       const level = Math.max(p.y, m.y)
       const withinHeight = Math.abs(m.y - p.y) < 1.09
       // When a player takes the high ground, pursue to the rim, visibly climb, then attack.
-      const route = p.y >= DECK || m.y >= DECK || p.climb?.ride ? upperRoute(m, p, streetRoofs) : null
+      const route =
+        onStairs(p) || onStairs(m) || p.y >= DECK || m.y >= DECK || p.climb?.ride
+          ? upperRoute(m, p, streetRoofs)
+          : null
       if (
         route?.board &&
         m.grounded &&
@@ -755,7 +769,7 @@ export class Game {
         }
       }
       const target = route
-        ? m.y >= DECK || (m.y > 0 && clear(m, route, 0.26999, m.y))
+        ? onStairs(m) || m.y >= DECK || (m.y > 0 && clear(m, route, 0.26999, m.y))
           ? route
           : this.flow.target(m, route)
         : together || (m.y > 0 && clear(m, p, 0.26999, m.y))

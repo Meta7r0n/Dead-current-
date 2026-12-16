@@ -1,6 +1,6 @@
 // Mercer Street service routes. Geometry here uses the same extents as upper.ts.
 import * as T from 'three'
-import { Batch, LIT, STONE, BRICK, TILE } from './art.ts'
+import { Batch, LIT, STONE, BRICK } from './art.ts'
 import { DECK, EDGE, FACE, plates, ladders, towers, locker, keyPoint } from './upper.ts'
 import type { Game } from './sim.ts'
 const pi = Math.PI,
@@ -92,18 +92,11 @@ export function buildEscapes(world: T.Scene, material: T.Material) {
 }
 
 // In facade coordinates the street is +Z and the interior is -Z.
-export function serviceRoom(
-  b: Batch,
-  uv: Labels,
-  dispatch: boolean,
-  top: number,
-  bottom: number,
-  color: number,
-) {
+export function dispatchRoom(b: Batch, uv: Labels, top: number, bottom: number, color: number) {
   const y = DECK + curb,
     roof = y + 2.8,
-    accent = dispatch ? amber : mint,
-    trim = dispatch ? 0x875631 : 0x276457
+    accent = amber,
+    trim = 0x875631
   // Hollow out one floor of the original brick building.
   b.b(0, (bottom + y) / 2, -4.08, 14, y - bottom, 8.16, color, BRICK)
   b.b(0, (roof + top) / 2, -4.08, 14, top - roof, 8.16, color, BRICK)
@@ -117,37 +110,29 @@ export function serviceRoom(
     for (let n = -4; n <= 4; n++) b.b(k * 2.64, y + 1.5 + n * 0.16, -0.23, 1.38, 0.11, 0.055, steel, 0, 0.38)
   }
   b.b(0, y + 1.4, -6.82, 8, 2.8, 2.61, 0x434945, STONE)
-  b.b(0, y - 0.017, -2.66, 7.96, 0.038, 5.62, dispatch ? 0x604735 : 0x647778, dispatch ? STONE : TILE)
+  b.b(0, y - 0.017, -2.66, 7.96, 0.038, 5.62, 0x604735, STONE)
   b.b(0, y + 2.77, -2.66, 7.96, 0.09, 5.65, 0x7e837f, STONE)
   b.b(0, y + 2.6, 0.108, 2.62, 0.41, 0.207, black)
-  b.label(0, y + 2.61, 0.226, 2.39, 0.338, uv[dispatch ? 'dispatch' : 'stockroom'])
+  b.label(0, y + 2.61, 0.226, 2.39, 0.338, uv.dispatch)
   b.b(0, y + 2.48, -0.128, 1.2, 0.36, 0.14, black)
   b.label(0, y + 2.48, -0.21, 1.06, 0.279, uv.exit, pi)
   for (const k of [-1, 1]) {
     b.b(k * 3.526, y + 1.18, -2.98, 0.818, 2.36, 3.92, black)
     for (let j = 0; j < 5; j++) {
       const z = -1.41 - 0.775 * j
-      if (dispatch) {
-        b.b(k * 3.48, y + 1.18, z, 0.75, 2.28, 0.737, j === 1 ? 0x345254 : 0x4e6665)
-        for (const h of [1.88, 1.98, 2.08, 0.26, 0.36]) b.b(k * 3.087, y + h, z, 0.036, 0.036, 0.43, black)
-        b.b(k * 3.07, y + 1.16, z + 0.25, 0.065, 0.25, 0.061, brass)
-        b.b(k * 3.088, y + 1.646, z, 0.028, 0.1, 0.217, 0xcbc6ae)
-      } else {
-        for (let i = 0; i < 4; i++) {
-          b.b(k * 3.41, y + 0.36 + 0.535 * i, z, 0.72, 0.47, 0.735, 0x536863)
-          b.b(k * 3.037, y + 0.36 + 0.535 * i, z, 0.05, 0.135, 0.31, i === 2 ? trim : 0xc5c7b1)
-        }
-      }
+      b.b(k * 3.48, y + 1.18, z, 0.75, 2.28, 0.737, j === 1 ? 0x345254 : 0x4e6665)
+      for (const h of [1.88, 1.98, 2.08, 0.26, 0.36]) b.b(k * 3.087, y + h, z, 0.036, 0.036, 0.43, black)
+      b.b(k * 3.07, y + 1.16, z + 0.25, 0.065, 0.25, 0.061, brass)
+      b.b(k * 3.088, y + 1.646, z, 0.028, 0.1, 0.217, 0xcbc6ae)
     }
     const depth = k === 1 ? -4.1 : -1.44
     b.b(0, y + 2.66, depth, 2.41, 0.096, 0.35, black)
-    for (const j of [-1, 1])
-      b.b(0, y + 2.6, depth + j * 0.083, 2.21, 0.05, 0.046, dispatch ? white : mint, LIT)
+    for (const j of [-1, 1]) b.b(0, y + 2.6, depth + j * 0.083, 2.21, 0.05, 0.046, white, LIT)
   }
   b.b(0, y + 0.5, -4.998, 4.55, 1, 0.99, trim, STONE)
   b.b(0, y + 1.0, -4.98, 4.69, 0.091, 1.11, 0xbdad8d, STONE)
   b.b(0, y + 1.93, -5.452, 3.15, 1.11, 0.11, black)
-  b.label(0, y + 2.08, -5.389, 2.71, 0.56, uv[dispatch ? 'power' : 'pharm'])
+  b.label(0, y + 2.08, -5.389, 2.71, 0.56, uv.power)
   for (let i = -3; i <= 3; i++) {
     b.b(i * 0.608, y + 0.51, -4.486, 0.58, 0.78, 0.041, steel)
     b.b(i * 0.608, y + 0.802, -4.45, 0.24, 0.054, 0.092, 0xa1a3a0)
@@ -158,10 +143,7 @@ export function serviceRoom(
     for (let i = -2; i <= 2; i++)
       b.b(1.45 * k + i * 0.11, y + 1.31, -4.54, 0.061, i % 2 ? 0.11 : 0.19, 0.035, accent, LIT)
   }
-  if (dispatch) b.b(0, y + 1.059, -4.76, 0.721, 0.034, 0.51, black)
-  else
-    for (const k of [-1, 1])
-      b.b(0, y + 1.26, -4.75, k === 1 ? 0.08 : 0.32, k === 1 ? 0.32 : 0.08, 0.03, mint, LIT)
+  b.b(0, y + 1.059, -4.76, 0.721, 0.034, 0.51, black)
 }
 export function utilityDetails(b: Batch, uv: Labels) {
   for (const k of [-1, 1]) {

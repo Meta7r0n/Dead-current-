@@ -289,6 +289,10 @@ function spill() {
     for (const z of [-14, -7, 1, 9, 15]) pool(26 * a, z, 5.1, z > 0 ? '#c5843e' : '#406281')
     pool(22.74, -3.2 + 1.44 * a, 4.8, '#175388')
   }
+  for (const x of [11.5, 15.9]) {
+    pool(x, 6.62, 4.56, '#83c5b1')
+    pool(x, 15.37, 4.21, '#bd813e')
+  }
   pool(4.4, 5.2, 3.25, '#d39e53')
   pool(-4.9, -21.3, 3, '#ab8042')
   const tex = new T.CanvasTexture(ctx.canvas)
@@ -433,6 +437,10 @@ void main(){
     if(P.y>4.18&&abs(P.x)>9.9){
       vec3 tint=P.x<0.?vec3(1.75,1.02,.48):vec3(.44,1.46,1.21);
       light+=lamp(vec3(sign(P.x)*13.36,6.62,P.x<0.?2.:11.),5.6,tint,n,v,shine);
+      if(P.x>10. && P.z>4. && P.z<18.){
+        light+=lamp(vec3(15.6,6.56,7.1),5.4,vec3(.87,1.27,1.33),n,v,shine);
+        light+=lamp(vec3(16.6,6.46,15.42),5.8,vec3(1.87,1.06,.46),n,v,shine);
+      }
     }
     light*=.69+.31*smoothstep(.12,.92,P.y+abs(n.y)*.9);
     light+=lamp(pulse,5.,vec3(.32,.78,1.)*flash*2.,n,v,shine);

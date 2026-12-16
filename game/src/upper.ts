@@ -1,6 +1,6 @@
 // Shared by scene generation, movement, pursuit and the block map. All elevations
 // in the simulation are relative to the sidewalk. The render adds ground(x).
-import { type Point, type Rect, bounds } from './block.ts'
+import { type Point, type Rect, bounds, rx, onStairs, stairMid } from './block.ts'
 import type { Body, Surface, Ledge } from './traverse.ts'
 export const DECK = 4.06,
   PITCH = 3.28,
@@ -14,7 +14,14 @@ export const rooms = [
 export const keyPoint = { x: -14.22, z: 2, y: DECK }
 export const locker = { x: 4.35, z: -1.68 }
 export function roomAt(p: Point) {
-  return rooms.find((r) => p.x * r.side > FACE - 0.23 && p.x * r.side < 16.12 && Math.abs(p.z - r.z) < 4.14)
+  if (
+    p.x > FACE - 0.23 &&
+    p.x <= rx.back &&
+    p.z >= rx.stockNorth &&
+    (p.z <= rx.north || (p.z <= rx.south && p.x >= rx.end))
+  )
+    return rooms[1]
+  if (-p.x > FACE - 0.23 && -p.x < 16.12 && Math.abs(p.z - rooms[0].z) < 4.14) return rooms[0]
 }
 function deck(x: number, z: number, w: number, d: number, h: number, kind: string, label: string): Surface {
   return { x, z, w, d, h, host: { x, z, w, d, h, kind }, label }
@@ -22,7 +29,52 @@ function deck(x: number, z: number, w: number, d: number, h: number, kind: strin
 export const canopies = [-1, 1].map((s) =>
   deck((s * (EDGE + FACE)) / 2, -4.5, FACE - EDGE, 53, DECK, 'awning', 'Awning'),
 )
-export const offices = rooms.map((r) => deck(r.side * 13.1, r.z, 6, 8.2, DECK, 'office', r.name))
+export const offices = [
+  deck(-13.1, 2, 6, 8.2, DECK, 'office', rooms[0].name),
+  deck(
+    (10.1 + rx.back) / 2,
+    (rx.stockNorth + rx.south) / 2,
+    rx.back - 10.1,
+    rx.south - rx.stockNorth,
+    DECK,
+    'office',
+    rooms[1].name,
+  ),
+]
+// Use the very same opening for the ceiling below and the L-shaped floor above.
+export const stockFloor = [
+  {
+    x: (10 + rx.back) / 2,
+    z: (rx.stockNorth + rx.north) / 2,
+    w: rx.back - 10,
+    d: rx.north - rx.stockNorth,
+    h: DECK,
+  },
+  { x: (rx.end + rx.back) / 2, z: stairMid, w: rx.back - rx.end, d: rx.south - rx.north, h: DECK },
+]
+export const treadRun = (rx.end - rx.start) / rx.steps
+export const treads = Array.from({ length: rx.steps }, (_, i) => ({
+  x: rx.start + (i + 0.5) * treadRun,
+  z: stairMid,
+  w: treadRun,
+  d: rx.south - rx.north,
+  h: (DECK * (i + 1)) / rx.steps,
+}))
+// Continuous walking height prevents a camera jolt at every nosing.
+export const stairHeight = (x: number) =>
+  Math.max(0, Math.min(DECK, ((x - rx.start) * DECK) / (rx.end - rx.start)))
+const flight = deck(
+  (rx.start + rx.end) / 2,
+  stairMid,
+  rx.end - rx.start,
+  rx.south - rx.north,
+  DECK,
+  'stairs',
+  'Pharmacy stairs',
+)
+export function stepFloor(x: number): Surface {
+  return { ...flight, h: stairHeight(x) }
+}
 export const towers = [
   { side: -1, z: -26, count: 5, name: 'North End' },
   { side: -1, z: 2, count: 5, name: 'Night Owl' },
@@ -62,7 +114,7 @@ export const ladders = towers.flatMap((t) => {
 })
 // The same four plates define the rendered grating, support, overhead clearance
 // and ray intersection. No full rectangular collider remains across the hatch.
-export const plates = new Map<Surface, Rect[]>()
+export const plates = new Map<Surface, Rect[]>([[offices[1], stockFloor]])
 for (const l of ladders) {
   const { high: b, hole: q } = l
   const west = b.x - b.w / 2,
@@ -93,7 +145,7 @@ export type Ladder = (typeof ladders)[number]
 export type Ride = { ladder: Ladder; up: boolean }
 export type LevelBody = Point & { y: number }
 export function upperFloor(p: LevelBody, r: number, top = p.y) {
-  if (top < DECK - 0.00001 || Math.abs(p.x) < EDGE - r) return
+  if (onStairs(p) || top < DECK - 0.00001 || Math.abs(p.x) < EDGE - r) return
   let floor: Surface | undefined
   for (const b of levels) {
     if (
@@ -114,6 +166,9 @@ export function nearestTower(p: Point) {
     .reduce((a, b) => (Math.abs(a.z - p.z) < Math.abs(b.z - p.z) ? a : b))
 }
 export function routeName(p: Body) {
+  if (onStairs(p)) return 'Pharmacy stairs'
+  if (p.y < DECK && p.x > 10 && p.x <= rx.back && p.z > rx.storeNorth && p.z < rx.storeSouth)
+    return 'Pharmacy'
   if (p.climb?.ride) return p.climb.ride.ladder.tower.name + ' · Ladder'
   if (p.y >= DECK - 0.001) return roomAt(p)?.name ?? upperFloor(p, 0.32)?.label
 }
@@ -169,6 +224,16 @@ for (const { side: s, z } of rooms) {
   wall(s, 10, 10.45, -31, z - 1.28, 3.75, DECK + 2.8)
   wall(s, 10, 10.45, z + 1.28, 22, 3.75, DECK + 2.8)
   wall(s, 10, 18.5, -31, 22, DECK + 2.8)
+  if (s === 1) {
+    wall(1, 10.38, 18.5, -31, rx.stockNorth)
+    wall(1, 10.38, 18.5, rx.south, 22)
+    wall(1, rx.back, 18.5, rx.stockNorth, rx.south)
+    // Keep passing players on their side of the stairwell parapet.
+    wall(1, 10.38, rx.end, rx.rail, rx.north, DECK, DECK + 1.16)
+    wall(1, 10.38, rx.front, rx.north, rx.south)
+    wall(1, rx.front, rx.back, rx.stockNorth, rx.stockNorth + 0.76, DECK, DECK + 2.46)
+    continue
+  }
   wall(s, 10.38, 18.5, -31, z - 3.96)
   wall(s, 10.38, 18.5, z + 3.96, 22)
   wall(s, 15.87, 18.5, z - 3.96, z + 3.96)
@@ -196,6 +261,7 @@ for (const l of ladders) {
 export const upperSolids = [...facade, ...slabs]
 export function overhead(p: Body) {
   if (p.climb?.ride) return 32
+  if (onStairs(p)) return DECK + 2.72
   if (p.y < DECK - 0.001) return Infinity
   if (roomAt(p)) return DECK + 2.72
   for (const b of slabs)
@@ -226,8 +292,7 @@ export function upperMove(p: Body, dx: number, dz: number, r: number) {
   if (upperSolids.some(collide)) p.z = origZ
 }
 
-// Pursuit starts from a real vehicle. The street grid never routes to a
-// ladder, even if the player is already on the highest landing.
+// The exterior route still begins with a vehicle. The interior route uses the pharmacy stairs.
 export type Waypoint = Point & { board?: Ledge; fromY?: number }
 function bay(l: Ladder, up: boolean): Waypoint {
   return { x: l.x, z: l.approach, board: ladderTarget(l, up), fromY: up ? l.low.h : l.high.h }
@@ -262,8 +327,19 @@ function viaDoor(a: Point, b: Waypoint): Waypoint {
   if (Math.abs(a.z - room.z) > 0.58) return { x: s * (inRoom ? 11.48 : 8.85), z: room.z }
   return { x: s * (inRoom ? 8.85 : 11.48), z: room.z }
 }
+const foot = { x: rx.start + 1, z: stairMid }
+const landing = { x: (rx.end + rx.back) / 2, z: stairMid }
+const bend = { x: landing.x, z: 11.7 }
+const atLanding = (p: Point) => p.x >= rx.end && p.z > rx.rail - 0.42
+export const groundEntrance = (p: Point) => (roomAt(p) === rooms[1] || onStairs(p) ? foot : null)
+function insideStock(m: Point, to: Waypoint): Waypoint {
+  if (atLanding(m) && to.x < rx.end + 0.34) return bend
+  if (atLanding(to) && m.x < rx.end + 0.34) return bend
+  return to
+}
 function alongDeck(m: Point, to: Waypoint): Waypoint {
   const next = viaDoor(m, to)
+  if (roomAt(m) === rooms[1]) return insideStock(m, next)
   if (roomAt(m)) return next
   const lane = Math.sign(m.x) * 8.03
   // Approach interior hatches from the middle, never through side rails.
@@ -278,7 +354,18 @@ export function upperRoute(m: Body, p: Body, roofs: Surface[]): Waypoint | null 
     h = p.climb?.surface.h ?? p.y
   const high = h >= DECK - 0.001 ? upperFloor({ x: dest.x, z: dest.z, y: h }, 0.32) : undefined
   const here = m.y >= DECK - 0.001 ? upperFloor(m, 0.27) : undefined
-  if (!here) return high ? vehiclePath(m, dest, roofs) : null
+  const stairsTarget = onStairs(dest)
+  if (onStairs(m)) {
+    if (stairsTarget) return dest
+    return high && high.x > 0 ? landing : { x: 9.42, z: stairMid }
+  }
+  if (!here) return high ? (groundEntrance(dest) ?? vehiclePath(m, dest, roofs)) : null
+  if (here === offices[1] && (!high || high.x < 0)) {
+    if (m.x < rx.end + 0.34 && m.z < rx.rail) return bend
+    if (m.z < rx.north + 0.46) return landing
+    return stairsTarget ? dest : foot
+  }
+  if (here === canopies[1] && stairsTarget) return alongDeck(m, bend)
   const tower = nearestTower(m),
     level = Math.round((here.h - DECK) / PITCH)
   const same = high && high.x * m.x > 0

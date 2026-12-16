@@ -25,17 +25,17 @@ const offline = html
   .replace(cssTag, () => '<style>' + css + '</style>')
   .replace(startTag, () => inline(startup))
   .replace(gameTag, () => inline(game))
-fs.writeFileSync('dist/Dead-Current-v0.02.3.html', offline)
+fs.writeFileSync('dist/Dead-Current-v0.02.4.html', offline)
 if (process.argv.includes('--site')) {
   const dir = '../dist/'
   fs.mkdirSync(dir, { recursive: true })
-  fs.writeFileSync(dir + 'game-0023.js', game)
-  fs.writeFileSync(dir + 'start-0023.js', startup)
+  fs.writeFileSync(dir + 'game-0024.js', game)
+  fs.writeFileSync(dir + 'start-0024.js', startup)
   fs.writeFileSync(
     dir + 'index.html',
     html
       .replace(cssTag, () => '<style>' + css + '</style>')
-      .replace(startTag, '<script src="./start-0023.js"></script>')
-      .replace(gameTag, '<script defer src="./game-0023.js"></script>'),
+      .replace(startTag, '<script src="./start-0024.js"></script>')
+      .replace(gameTag, '<script defer src="./game-0024.js"></script>'),
   )
 }

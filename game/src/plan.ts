@@ -1,5 +1,5 @@
 import { locker } from './upper.ts'
-import { areaAt, bounds, doors, fitted, places, walls, type Point } from './block.ts'
+import { rx, stairMid, areaAt, bounds, doors, fitted, places, walls, type Point } from './block.ts'
 import { props, poles } from './sim.ts'
 
 const badges = [
@@ -59,6 +59,15 @@ export function drawPlan(
     )
     for (const x of door.id === 'garage' ? [10] : [10, 18.5]) rect(x * side, z, 0.32, size, places[id].color)
   }
+  const accent = places[8].color
+  for (const [z1, z2] of [
+    [rx.storeNorth, rx.storeSouth],
+    [rx.north, rx.south],
+  ]) {
+    rect(14.25, (z1 + z2) / 2, 8.5, z2 - z1, accent + (selected === 8 ? '66' : '2c'))
+    rect(10, (z1 + z2) / 2, 0.32, z2 - z1, accent)
+  }
+  for (let i = 0; i < 8; i++) rect(rx.start + (i * (rx.end - rx.start)) / 8, stairMid, 0.2, 2.82, '#adcbbe')
   for (const b of walls) rect(b.x, b.z, b.w, b.d, '#121c21', '#627075')
   for (const b of [...props, ...fitted]) rect(b.x, b.z, b.w, b.d, '#152125', '#8a9390')
   for (const [x, z] of poles) dot(x, z, 0.247, '#a6a28f')
