@@ -1,3 +1,18 @@
+import { Freight } from './freight.ts'
+import {
+  lift,
+  gates,
+  inStorage,
+  P2,
+  below,
+  baseLevel,
+  onLowerPlan,
+  deckShots,
+  obstructions,
+  lowerWalls,
+  topLane,
+  ramp,
+} from './lower.ts'
 import {
   treads,
   groundEntrance,
@@ -20,7 +35,19 @@ export function random(seed: number) {
     return seed / 4294967296
   }
 }
-import { onStairs, areaAt, ground, type Point, type Rect, bounds, portals, places } from './block.ts'
+import {
+  auto,
+  groundLimit,
+  overheadLift,
+  onStairs,
+  areaAt,
+  ground,
+  type Point,
+  type Rect,
+  bounds,
+  portals,
+  places,
+} from './block.ts'
 import {
   blocks,
   clamp,
@@ -28,6 +55,7 @@ import {
   nearBlock,
   move,
   surfaces,
+  undergroundSurfaces,
   ledge,
   stepClimb,
   startClimb,
@@ -90,6 +118,7 @@ export type Effect = {
     | 'strike'
     | 'finish'
     | 'rung'
+    | 'motor'
     | 'key'
     | 'unlock'
     | 'climb'
@@ -112,35 +141,66 @@ export type Effect = {
 }
 // Shared reverse flood from the player. Enemies skip waypoints whenever they have line of sight.
 const W = (bounds.east - bounds.west) * 2 - 1,
-  H = (bounds.south - bounds.north) * 2 - 1,
-  N = W * H
-const minX = bounds.west + 0.5,
-  minZ = bounds.north + 0.5
-const coords = Array.from({ length: N }, (_, i) => ({
-  x: (i % W) * 0.5 + minX,
-  z: Math.floor(i / W) * 0.5 + minZ,
-}))
-const walkable = coords.map((p) => !blocks.some((b) => nearBlock(p.x, p.z, 0.31, b)))
+  H = (auto.back - bounds.north) * 2 - 1,
+  surfaceN = W * H,
+  lowerW = 127,
+  lowerH = 94,
+  N = surfaceN + lowerW * lowerH
+const streetGrid = { x: bounds.west + 0.5, z: bounds.north + 0.5, w: W, h: H, start: 0 }
+const lowerGrid = { x: lift.front, z: -23.5, w: lowerW, h: lowerH, start: surfaceN }
+const coords = Array.from({ length: N }, (_, i) => {
+  const { x, z, w, start } = i < surfaceN ? streetGrid : lowerGrid
+  return { x: x + ((i - start) % w) * 0.5, z: z + Math.floor((i - start) / w) * 0.5, y: start ? P2 : 0 }
+})
+const lowerBlocks = [...obstructions, ...lowerWalls]
+const walkable = coords.map((p, i) =>
+  i < surfaceN
+    ? p.z < groundLimit(p.x) && !blocks.some((b) => nearBlock(p.x, p.z, 0.31, b))
+    : onLowerPlan(p, 0.31) && !lowerBlocks.some((b) => nearBlock(p.x, p.z, 0.31, b)),
+)
+const gated = coords.map((p, i) => i >= surfaceN && gates.some((g) => nearBlock(p.x, p.z, 0.27, g)))
 const links = new Int16Array(N * 4).fill(-1)
+function link(i: number, k: number) {
+  for (let j = i * 4; j < i * 4 + 4; j++)
+    if (links[j] === -1) {
+      links[j] = k
+      return
+    }
+  throw new Error('Extra navigation edge')
+}
 for (let i = 0; i < N; i++)
   if (walkable[i]) {
-    let j = i * 4
-    for (const k of [i - 1, i + 1, i - W, i + W]) {
-      if (walkable[k] && Math.abs(coords[k].x - coords[i].x) <= 0.5 && clear(coords[i], coords[k], 0.27))
-        links[j++] = k
+    const { start, w } = i < surfaceN ? streetGrid : lowerGrid
+    for (const k of [i - 1, i - w]) {
+      if (k < start || !walkable[k] || Math.abs(coords[k].x - coords[i].x) > 0.5) continue
+      if (clear(coords[i], coords[k], 0.27)) {
+        link(i, k)
+        link(k, i)
+      }
     }
   }
-// A near-wall player may round to a blocked cell. Prefer a visible neighbor, even on thin partitions.
+// Same world coordinates on two decks. Only the open P1 shutter joins them.
+for (let z = -17; z <= -15.5; z += 0.5) {
+  const a = (z - streetGrid.z) * 2 * W + W - 1
+  const b = surfaceN + (z - lowerGrid.z) * 2 * lowerW + (ramp.edge - lowerGrid.x) * 2
+  if (walkable[a] && walkable[b] && topLane(z, 0.31)) {
+    link(a, b)
+    link(b, a)
+  }
+}
 function cell(p: Point) {
-  const x = clamp(Math.round((p.x - minX) * 2), 0, W - 1),
-    z = clamp(Math.round((p.z - minZ) * 2), 0, H - 1)
-  if (walkable[x + z * W]) return x + z * W
-  const elevated = blocks.some((b) => nearBlock(p.x, p.z, 0, b))
+  const down = below(p)
+  const grid = down ? lowerGrid : streetGrid
+  const x = clamp(Math.round((p.x - grid.x) * 2), 0, grid.w - 1),
+    z = clamp(Math.round((p.z - grid.z) * 2), 0, grid.h - 1)
+  const at = grid.start + x + z * grid.w
+  if (walkable[at]) return at
+  const elevated = (down ? obstructions : blocks).some((b) => nearBlock(p.x, p.z, 0, b))
   let best = Infinity,
     closest = -1
-  for (let j = Math.max(0, z - 5); j <= Math.min(H - 1, z + 5); j++)
-    for (let k = Math.max(0, x - 5); k <= Math.min(W - 1, x + 5); k++) {
-      const idx = j * W + k
+  for (let j = Math.max(0, z - 5); j <= Math.min(grid.h - 1, z + 5); j++)
+    for (let k = Math.max(0, x - 5); k <= Math.min(grid.w - 1, x + 5); k++) {
+      const idx = grid.start + j * grid.w + k
       if (!walkable[idx]) continue
       const c = coords[idx],
         d = (p.x - c.x) ** 2 + (p.z - c.z) ** 2
@@ -159,11 +219,14 @@ export class Flow {
   next = new Int16Array(N)
   queue = new Int16Array(N)
   cost = new Int16Array(N)
+  linked = false
   from = -1
+  lastLower = false
   lastX = Infinity
   lastZ = Infinity
   update(b: Point) {
-    if (this.lastX === b.x && this.lastZ === b.z) return
+    if (this.lastX === b.x && this.lastZ === b.z && this.lastLower === below(b)) return
+    this.lastLower = below(b)
     this.lastX = b.x
     this.lastZ = b.z
     const goal = cell(b)
@@ -180,7 +243,7 @@ export class Flow {
       for (let k = i * 4; k < i * 4 + 4; k++) {
         const j = links[k]
         if (j === -1) break
-        if (this.next[j] !== -1) continue
+        if (this.next[j] !== -1 || (!this.linked && gated[j])) continue
         this.next[j] = i
         this.cost[j] = this.cost[i] + 1
         this.queue[end++] = j
@@ -192,6 +255,11 @@ export class Flow {
     return this.cost[cell(a)] * 0.5
   }
   target(a: Point, b: Point) {
+    // Until the service release is pulled, gather at the landing on this
+    // side of the shaft instead of trying to cross the solid deck.
+    if (!this.linked && inStorage(a) !== inStorage(b))
+      b = { x: -26.8, z: 16, ...(inStorage(a) ? { y: P2 } : {}) }
+
     if (clear(a, b, 0.27)) return b
     this.update(b)
     let i = cell(a)
@@ -208,16 +276,42 @@ function boxDistance(p: Point, y: number, dx: number, dy: number, dz: number, b:
     c = (b.x + b.w / 2 - p.x) / (dx || 1e-9)
   const d = (b.z - b.d / 2 - p.z) / (dz || 1e-9),
     e = (b.z + b.d / 2 - p.z) / (dz || 1e-9)
-  const f = ((b.bottom === undefined ? 0 : b.bottom + ground(b.x)) - y) / (dy || 1e-9),
-    g = (b.h + ground(b.x) - y) / (dy || 1e-9)
+  const datum = b.bottom !== undefined && b.bottom < 0 ? 0.15 : ground(b.x)
+  const f = ((b.bottom === undefined ? 0 : b.bottom + datum) - y) / (dy || 1e-9),
+    g = (b.h + datum - y) / (dy || 1e-9)
   const start = Math.max(0.01, Math.min(a, c), Math.min(d, e), Math.min(f, g))
   return start <= Math.min(Math.max(a, c), Math.max(d, e), Math.max(f, g)) ? start : Infinity
 }
 const streetRoofs = surfaces.filter(
   (b) => Math.abs(b.x) < 6.1 && (b.label === 'Car roof' || b.label === 'Van roof'),
 )
-const solidShots = [...surfaces, ...upperSolids, ...treads]
+const solidShots = [
+  ...surfaces,
+  ...upperSolids,
+  ...overheadLift,
+  ...treads,
+  ...deckShots,
+  ...undergroundSurfaces.filter((s) => s.host.kind !== 'wall').map((s) => ({ ...s, bottom: P2 })),
+]
+const storeSpawns = [
+  { x: -26.3, z: 11.7, y: P2 },
+  { x: -11.2, z: 21.1, y: P2 },
+  { x: -25.8, z: 20.6, y: P2 },
+  { x: -11.1, z: 10.9, y: P2 },
+]
+const lowerSpawns = [
+  { x: 11, z: -22.85 },
+  { x: 25.75, z: -22.8 },
+  { x: 11.02, z: 9.72 },
+  { x: 25.96, z: 9.68 },
+].map((q) => ({ ...q, y: P2 }))
 export class Game {
+  freight = new Freight()
+  useFreight() {
+    if (this.state !== 'running' || !this.freight.use(this.p)) return false
+    this.effect(this.freight.busy ? 'motor' : 'unlock')
+    return true
+  }
   task: 'search' | 'carrying' | 'open' = 'search'
   notice = 0
   holdRail = 0
@@ -230,7 +324,9 @@ export class Game {
   }
   get atTruck() {
     const p = this.p
-    return p.y < 0.7 && p.z < locker.z && Math.abs(p.x - locker.x) < 1.54 && locker.z - p.z < 1.94
+    return (
+      !below(p) && p.y < 0.7 && p.z < locker.z && Math.abs(p.x - locker.x) < 1.54 && locker.z - p.z < 1.94
+    )
   }
   checkKey(dt: number) {
     this.notice = Math.max(0, this.notice - dt)
@@ -316,11 +412,11 @@ export class Game {
       this.wave = 0
     }
   }
-  add(x: number, z: number) {
+  add(x: number, z: number, y = 0) {
     const m: Mob = {
       x,
       z,
-      y: 0,
+      y,
       vy: 0,
       grounded: true,
       climb: null,
@@ -343,11 +439,15 @@ export class Game {
   }
   spawn() {
     const p = this.p
-    const spots = portals
+    const candidates: (Point & { y?: number })[] = below(p)
+      ? [...portals, ...lowerSpawns, ...storeSpawns]
+      : portals
+    if (this.freight.riding) return false
+    const spots = candidates
       .filter((o) => this.wave !== 1 || Math.abs(p.x) > 9.8 || Math.abs(o.x) < 10)
       .filter(
         (o) =>
-          Math.hypot(o.x - p.x, o.z - p.z) > 10 &&
+          Math.hypot(o.x - p.x, o.z - p.z) > (inStorage(p) && !this.freight.linked ? 6.5 : 10) &&
           !this.mobs.some((m) => Math.hypot(m.x - o.x, m.z - o.z) < 0.8),
       )
     if (!spots.length) return false
@@ -362,14 +462,32 @@ export class Game {
     const front = near.filter((o) => (o.x - p.x) * Math.sin(p.yaw) - (o.z - p.z) * Math.cos(p.yaw) > 6)
     const pool = front.length && (this.serial < 3 || this.rand() < 0.56) ? front : near
     const spot = pool[Math.floor(this.rand() * pool.length)]
-    const m = this.add(spot.x, spot.z)
+    const m = this.add(spot.x, spot.z, spot.y)
     this.effect('growl', m)
     return true
   }
   summon() {
-    if (this.mode !== 'field' || this.remaining >= 12) return
+    if (this.mode !== 'field' || this.freight.riding || this.remaining >= 12) return
     const p = this.p
     if (p.y >= DECK || onStairs(p) || p.climb?.ride) {
+      this.spawn()
+      return
+    }
+    if (below(p)) {
+      for (const d of [9, 6, 4, 2]) {
+        const q = { x: p.x + d * Math.sin(p.yaw), z: p.z - d * Math.cos(p.yaw), y: P2 }
+        if (
+          q.x > lift.front + 0.32 &&
+          onLowerPlan(q, 0.32) &&
+          !this.freight.barriers.some((b) => boxDistance(p, p.y + 1.55, q.x - p.x, 0, q.z - p.z, b) < 1) &&
+          clear(p, q, 0.32) &&
+          !lowerBlocks.some((b) => nearBlock(q.x, q.z, 0.32, b)) &&
+          !this.mobs.some((m) => Math.hypot(q.x - m.x, q.z - m.z) < 0.72)
+        ) {
+          this.add(q.x, q.z, baseLevel(q))
+          return
+        }
+      }
       this.spawn()
       return
     }
@@ -380,7 +498,7 @@ export class Game {
         !onStairs({ x, z }) &&
         Math.abs(x) < bounds.east - 0.4 &&
         z > -30.5 &&
-        z < 21.5 &&
+        z < groundLimit(x) - 0.4 &&
         clear(p, { x, z }, 0.37, p.y) &&
         !blocks.some((b) => nearBlock(x, z, 0.32, b)) &&
         !this.mobs.some((m) => Math.hypot(x - m.x, z - m.z) < 0.7)
@@ -393,6 +511,7 @@ export class Game {
   }
   relocate(zone: number) {
     if (this.mode !== 'field' || !Number.isInteger(zone) || !places[zone]) return false
+    this.freight.riding = false
     this.holdRail = 0
     this.notice = 0
     const { x, z, yaw } = places[zone].arrival ?? places[zone]
@@ -454,10 +573,11 @@ export class Game {
     const dx = Math.sin(p.yaw) * Math.cos(p.pitch),
       dz = -Math.cos(p.yaw) * Math.cos(p.pitch),
       dy = Math.sin(p.pitch),
-      y = p.y + p.eye + ground(p.x)
+      y = p.y + p.eye + ground(p.x, p.y)
     let distance = 60,
       victim: Mob | undefined,
       crit = false
+    for (const b of this.freight.barriers) distance = Math.min(distance, boxDistance(p, y, dx, dy, dz, b))
     for (const b of solidShots) distance = Math.min(distance, boxDistance(p, y, dx, dy, dz, b))
     // Overlapping ellipsoids, including a slightly forgiving head volume.
     for (const m of this.mobs)
@@ -470,7 +590,7 @@ export class Game {
         ]) {
           const k = (r * m.scale) / (half * height),
             a = m.x - p.x,
-            b = (mid * height + m.y + ground(m.x) - y) * k,
+            b = (mid * height + m.y + ground(m.x, m.y) - y) * k,
             c = m.z - p.z
           const l = dx * dx + dy * dy * k * k + dz * dz,
             dot = a * dx + b * dy * k + c * dz
@@ -506,7 +626,7 @@ export class Game {
   }
   standing() {
     const p = this.p
-    return p.grounded && p.y > 0.01 ? feet(p, 0.32, p.y) : undefined
+    return p.grounded && p.y > baseLevel(p) + 0.01 ? feet(p, 0.32, p.y) : undefined
   }
   beginClimb(to: Ledge) {
     const p = this.p,
@@ -568,7 +688,7 @@ export class Game {
           catchPoint.surface.h - p.altitude <= (catchPoint.surface.host.kind === 'awning' ? 2.56 : 1.68)
         )
           this.beginClimb(catchPoint)
-      } else if (p.grounded && p.y > 0.5) {
+      } else if (p.grounded && p.y > baseLevel(p) + 0.5) {
         const support = this.standing()
         if (support?.host.kind === 'car' || support?.host.kind === 'truck') {
           const step = ledge(p, dx, dz, 0.32, 0.06, 0.7)
@@ -598,7 +718,7 @@ export class Game {
           this.effect('land')
         }
       }
-      move(p, dx, dz, 0.32)
+      move(p, dx, dz, 0.32, this.freight, true)
       const travel = Math.hypot(p.x - ox, p.z - oz)
       p.bob += travel * 3.5
       p.moving += ((p.grounded ? Math.min(1, (travel / dt) * 0.22) : 0) - p.moving) * dt * 13
@@ -621,7 +741,7 @@ export class Game {
       const dx = m.x - p.x,
         dz = m.z - p.z,
         d = Math.hypot(dx, dz)
-      const height = m.y + ground(m.x) - p.y - ground(p.x)
+      const height = m.y + ground(m.x, m.y) - p.y - ground(p.x, p.y)
       const facing = (sin * dx - cos * dz) / Math.max(0.001, d)
       if (d > 1.83 || facing < 0.59 || Math.abs(height) > 1.65 || Math.hypot(d, height * 0.72) > 1.94)
         continue
@@ -629,8 +749,12 @@ export class Game {
       if (Math.abs(Math.atan2(delta, d) - p.pitch) > 1.16) continue
       const score = d + (0.98 - facing) * 0.86
       if (score >= best) continue
-      const y = p.y + ground(p.x) + p.eye
-      if (solidShots.some((b) => boxDistance(p, y, dx, delta, dz, b) < 0.98)) continue
+      const y = p.y + ground(p.x, p.y) + p.eye
+      if (
+        this.freight.barriers.some((b) => boxDistance(p, y, dx, delta, dz, b) < 0.98) ||
+        solidShots.some((b) => boxDistance(p, y, dx, delta, dz, b) < 0.98)
+      )
+        continue
       target = m
       best = score
     }
@@ -648,7 +772,7 @@ export class Game {
     p.impact = 0.13
     p.critical = false
     if (m.hp <= 0) this.kills++
-    this.effect(m.hp <= 0 ? 'finish' : 'strike', m, m.y + ground(m.x) + 1.34)
+    this.effect(m.hp <= 0 ? 'finish' : 'strike', m, m.y + ground(m.x, m.y) + 1.34)
   }
   actions(input: Input, dt: number) {
     const p = this.p
@@ -685,7 +809,13 @@ export class Game {
     for (const k of ['cool', 'hurt', 'inv', 'hit', 'flash', 'impact'] as const) p[k] = Math.max(0, p[k] - dt)
     p.kick *= Math.exp(-dt * 19)
     p.land *= Math.exp(-15 * dt)
-    this.traverse(input, dt)
+    if (this.freight.step(dt, p)) this.effect('key')
+    if (this.freight.linked !== this.flow.linked) {
+      this.flow.linked = this.freight.linked
+      this.flow.from = -1
+      this.flow.lastX = Infinity
+    }
+    if (!this.freight.riding) this.traverse(input, dt)
     this.checkKey(dt)
     this.actions(input, dt)
     p.aim += ((input.aim && !p.reload && !p.swing && !p.climb ? 1 : 0) - p.aim) * dt * 15
@@ -698,7 +828,7 @@ export class Game {
         this.spawnIn = Math.max(0.42, 1.35 - this.wave * 0.13)
       }
     }
-    const perch = p.climb?.surface ?? (p.y > 0.15 ? feet(p, 0.32, p.y) : undefined)
+    const perch = p.climb?.surface ?? (p.y > baseLevel(p) + 0.15 ? feet(p, 0.32, p.y) : undefined)
     for (const m of this.mobs) {
       if (m.hp <= 0) {
         // A defeated climber slips back down unless it has cleared the lip.
@@ -722,9 +852,9 @@ export class Game {
         if (!m.stagger && stepClimb(m, dt)) m.bite = 0.34
         continue
       }
-      if (m.y > 0) gravity(m, dt, 0.27)
+      if (m.y !== 0 || below(m)) gravity(m, dt, 0.27)
       if (m.stagger > 0) {
-        move(m, m.shoveX * dt, m.shoveZ * dt, 0.27)
+        move(m, m.shoveX * dt, m.shoveZ * dt, 0.27, this.freight)
         const decay = Math.exp(-9 * dt)
         m.shoveX *= decay
         m.shoveZ *= decay
@@ -732,7 +862,7 @@ export class Game {
       }
       const d = Math.hypot(m.x - p.x, m.z - p.z)
       const level = Math.max(p.y, m.y)
-      const withinHeight = Math.abs(m.y - p.y) < 1.09
+      const withinHeight = !this.freight.riding && Math.abs(m.y - p.y) < 1.09
       // When a player takes the high ground, pursue to the rim, visibly climb, then attack.
       const route =
         onStairs(p) || onStairs(m) || p.y >= DECK || m.y >= DECK || p.climb?.ride
@@ -751,13 +881,14 @@ export class Game {
         this.effect('scramble', m)
         continue
       }
-      const together = !route && perch && m.y > 0 && feet(m, 0.27, m.y)?.host === perch.host
+      const together = !route && perch && m.y > baseLevel(m) && feet(m, 0.27, m.y)?.host === perch.host
       if (
         !route &&
         perch &&
         !m.wind &&
         m.grounded &&
         (together || perch.h > m.y + 0.03) &&
+        below(m) === below(p) &&
         nearBlock(m.x, m.z, 0.95, perch.host)
       ) {
         const entry = ledge(m, p.x - m.x, p.z - m.z, 0.27, 0.65, 2.68)
@@ -772,7 +903,7 @@ export class Game {
         ? onStairs(m) || m.y >= DECK || (m.y > 0 && clear(m, route, 0.26999, m.y))
           ? route
           : this.flow.target(m, route)
-        : together || (m.y > 0 && clear(m, p, 0.26999, m.y))
+        : together || (m.y > baseLevel(m) && clear(m, p, 0.26999, m.y))
           ? p
           : this.flow.target(m, p)
       const angle = Math.atan2(target.x - m.x, target.z - m.z)
@@ -820,10 +951,10 @@ export class Game {
             vz += (az / s) * (0.75 - s) * 4
           }
         }
-      move(m, vx * dt, vz * dt, 0.27)
+      move(m, vx * dt, vz * dt, 0.27, this.freight)
       if (d < 0.73 && withinHeight && clear(m, p, 0, level)) {
         const a = Math.atan2(p.x - m.x, p.z - m.z)
-        move(m, -Math.sin(a) * (0.73 - d), -Math.cos(a) * (0.73 - d), 0.27)
+        move(m, -Math.sin(a) * (0.73 - d), -Math.cos(a) * (0.73 - d), 0.27, this.freight)
       }
     }
     this.mobs = this.mobs.filter((m) => m.dead < 2.4)

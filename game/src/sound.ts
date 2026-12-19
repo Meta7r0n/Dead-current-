@@ -1,5 +1,5 @@
 import type { Effect, Game } from './sim.ts'
-// All sound is generated in Web Audio. Browsers require a gesture before playback.
+// Effects and ambience are synthesized in Web Audio. Browsers require a gesture before playback.
 export class Sound {
   ctx?: AudioContext
   master?: GainNode
@@ -10,7 +10,7 @@ export class Sound {
   volume = 0.65
   start() {
     if (this.ctx) {
-      if (this.ctx.state === 'suspended') void this.ctx.resume().catch(() => {})
+      if (this.ctx.state !== 'running' && this.ctx.state !== 'closed') void this.ctx.resume().catch(() => {})
       return
     }
     try {
@@ -127,6 +127,13 @@ export class Sound {
       case 'key':
         for (let i = 0; i < 3; i++)
           this.note(520 * 2 ** (i / 3), 530 * 2 ** (i / 3), 0.26, 0.136, 'sine', i * 0.075)
+        break
+      case 'motor':
+        this.note(110, 46, 0.59, 0.28, 'triangle')
+        this.note(840, 145, 0.55, 0.21, 'noise')
+        this.note(46, 72, 2.12, 0.29, 'triangle', 0.53)
+        this.note(190, 92, 2.18, 0.12, 'noise', 0.52)
+        this.note(95, 43, 0.31, 0.24, 'sine', 2.61)
         break
       case 'unlock':
         this.note(147, 61, 0.3, 0.32, 'triangle')

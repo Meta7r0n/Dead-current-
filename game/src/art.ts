@@ -293,6 +293,13 @@ function spill() {
     pool(x, 6.62, 4.56, '#83c5b1')
     pool(x, 15.37, 4.21, '#bd813e')
   }
+  for (const x of [-16.52, -12.11]) {
+    pool(x, 10.7, 4.7, '#dc9e61')
+    pool(x, 20.21, 4.72, '#6f9ebc')
+    pool(x, 24.24, 4.1, '#657e92')
+  }
+  pool(-14.3, 7.91, 2.4, '#4bacc0')
+  pool(-14.3, 7.65, 1.21, '#f79841')
   pool(4.4, 5.2, 3.25, '#d39e53')
   pool(-4.9, -21.3, 3, '#ab8042')
   const tex = new T.CanvasTexture(ctx.canvas)
@@ -434,6 +441,16 @@ void main(){
     light*=1.-lateral*.48;
     bounce=texture2D(spill,footprint).rgb*(1.-smoothstep(3.32,5.92,P.y));
     light+=bounce*(.86+.22*n.y);
+    if(P.z>5.3&&P.z<8.76&&abs(P.x+14.3)<2.25){
+      light+=lamp(vec3(-14.3,1.65,8.01),1.64,vec3(.08,.88,.77),n,v,shine);
+      light+=lamp(vec3(-14.3,.51,7.9),1.18,vec3(1.25,.42,.12),n,v,shine);
+    }
+    if(P.x<-10. && P.x>-18.5 && P.z>18.28){
+      light+=lamp(vec3(-14.25,4.18,19.),6.,vec3(.8,1.1,1.47),n,v,shine);
+      light+=lamp(vec3(-12.06,4.21,24.4),5.,vec3(1.,.79,.55),n,v,shine);
+      vec2 local=abs(P.xz-vec2(-14.25,22.06));
+      if(P.y<.22)light*=.47+.53*smoothstep(.84,1.6,max(local.x,local.y*.49));
+    }
     if(P.y>4.18&&abs(P.x)>9.9){
       vec3 tint=P.x<0.?vec3(1.75,1.02,.48):vec3(.44,1.46,1.21);
       light+=lamp(vec3(sign(P.x)*13.36,6.62,P.x<0.?2.:11.),5.6,tint,n,v,shine);
@@ -443,6 +460,41 @@ void main(){
       }
     }
     light*=.69+.31*smoothstep(.12,.92,P.y+abs(n.y)*.9);
+    // Keep the two floors optically separate. Each bay samples only its
+    // nearest two light rails, independent of the number of parking spaces.
+    if((P.y<-.12 && P.x>9.79)||P.x>27.48){
+      float lane=clamp(floor((P.z+23.5)/5.67),0.,5.);
+      float lz=-20.665+5.67*lane;
+      float lx=P.x<18.45?14.0:22.9;
+      vec3 tint=P.z<-6.5?vec3(.62,1.33,1.69):vec3(1.7,1.11,.61);
+      light=vec3(.205,.268,.34)*(.9+.27*n.y);
+      light+=lamp(vec3(lx,-.92,lz),7.35,tint,n,v,shine);
+      light+=lamp(vec3(18.45,-.89,lz),6.1,vec3(.91,1.18,1.32),n,v,shine);
+      light+=lamp(vec3(10.87,-1.91,-6.5),4.6,vec3(2.4,.27,.09),n,v,shine);
+      if(P.x>25.8){
+        light+=lamp(vec3(30.2,1.73,-16.12),5.,vec3(1.88,1.37,.62),n,v,shine);
+        light+=lamp(vec3(34.36,.34,-15.88),5.8,vec3(.83,1.44,1.8),n,v,shine);
+        light+=lamp(vec3(34.36,-1.4,-8.5),6.,vec3(1.81,1.24,.54),n,v,shine);
+        light+=lamp(vec3(28.4,-1.28,-6.5),5.,vec3(.74,1.57,1.56),n,v,shine);
+      }
+      if(P.y<-4.35)light*=.52+.48*smoothstep(0.,1.14,min(min(P.x-10.,27.-P.x),min(P.z+23.5,10.5-P.z)));
+    }
+    if((P.y<-.17 && P.x<9.81) || P.x< -27.48){
+      light=vec3(.24,.3,.35)*(.86+.24*n.y);
+      if(P.x< -27.46){
+         light+=lamp(vec3(-29.4,cameraPosition.y+.96,16.),5.,vec3(1.7,1.64,1.29),n,v,shine);
+      }else if(P.x< -9.96){
+         float lz=P.z<13.6?11.4:(P.z>18.4?20.6:16.);
+         light+=lamp(vec3(-23.,-1.06,lz),7.,vec3(1.86,1.19,.59),n,v,shine);
+         light+=lamp(vec3(-15.,-1.06,lz),7.,vec3(.64,1.49,1.65),n,v,shine);
+         light+=lamp(vec3(-10.8,-1.8,16.),4.6,vec3(1.7,.64,.22),n,v,shine);
+      }else{
+         float lz=clamp(floor((P.z+8.75)/4.5)*4.5-6.5,-6.5,16.);
+         float lx=P.z< -4.95?clamp(floor((P.x+5.25)/4.5)*4.5-3.,-3.,6.):(P.z>14.45?max(-8.,P.x):-3.);
+         light+=lamp(vec3(lx,-1.45,lz),5.9,vec3(.78,1.42,1.58),n,v,shine);
+         light+=lamp(vec3(-3.,-2.1,4.75),6.,vec3(1.87,.65,.2),n,v,shine);
+      }
+    }
     light+=lamp(pulse,5.,vec3(.32,.78,1.)*flash*2.,n,v,shine);
   }
   vec3 outColor=col*light*(1.+grain);
@@ -470,7 +522,7 @@ void main(){
     outColor*=.23+.77*occ;
   }
   if(hand<.5){
-    if(P.y<.239 && n.y>.74 && type!=4. && type!=5.){
+    if(P.y>-.1 && P.y<.239 && n.y>.74 && type!=4. && type!=5.){
       outColor+=bounce*(.055+.11*rim)*(.46+rough.r);
       outColor*=.3+.7*texture2D(ao,footprint).r;
     }

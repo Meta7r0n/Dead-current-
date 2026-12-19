@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#101419">
-<title>Dead Current • The Blackout — v0.02.4</title>
+<title>Dead Current • The Blackout — v0.02.9</title>
 <link rel="stylesheet" href="./src/style.css">
 </head>
 <body>
@@ -35,7 +35,18 @@
 </defs></svg>
 <canvas id="view" aria-label="Mercer Street, Millhaven"></canvas>
 <div id="shade"></div><div id="damage"></div><div id="grain"></div>
+<audio id="song" preload="none" playsinline data-track="./audio/stratospheric-dogfight.mp3"></audio>
 <div id="hud" hidden>
+  <button type="button" id="freight" hidden>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h18v18H3z M9 7v10m-3-7 3-3 3 3m3 7V7m-3 7 3 3 3-3"/></svg>
+    <span><strong id="freightAction"></strong><small id="freightLabel"></small></span>
+    <kbd>G</kbd>
+  </button>
+  <button type="button" id="jukebox"  hidden>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="3"/><path d="M5 12a7 7 0 0 1 7-7m7 7a7 7 0 0 1-7 7"/></svg>
+    <span><strong id="jukeAction">Play jukebox</strong><small id="jukeTitle">Stratospheric Dogfight</small></span>
+    <kbd>J</kbd><i id="jukeTime"></i>
+  </button>
   <div id="wavePanel"><div class="waveLine"><span class="rake"></span><b id="wave"></b></div><div class="label"><svg><use href="#skull"/></svg><span id="left"></span></div><div class="label" id="area"></div><div id="job" hidden><svg><use href="#serviceKey"/></svg><span></span></div></div>
   <div id="callout"></div>
   <canvas id="direction" width="360" height="360"></canvas>
@@ -78,7 +89,7 @@
       <button id="mainMenu"><svg><use href="#back"/></svg>Main menu</button>
     </div>
   </section>
-  <footer><span>V0.02.4</span><span class="rule"></span><button id="mapLink"><svg><use href="#plan"/></svg>Block map</button><button data-panel="controls"><svg><use href="#key"/></svg>Controls</button></footer>
+  <footer><span>V0.02.9</span><span class="rule"></span><button id="mapLink"><svg><use href="#plan"/></svg>Block map</button><button data-panel="controls"><svg><use href="#key"/></svg>Controls</button></footer>
 </main>
 <div id="tools">
   <output id="fps" hidden></output>
@@ -91,7 +102,7 @@
   <div id="mapHeader"><h3 id="planTitle">Millhaven <span>/ Block 04</span></h3><button id="mapReturn" autofocus><svg><use href="#back"/></svg><span>Back</span></button></div>
   <div id="mapContents">
     <div id="mapBody"><canvas id="floorPlan" aria-label="Mercer Street and six passages to Service Alley and the Utility Yard"></canvas><div id="routeCaption" hidden><svg><use href="#serviceKey"/></svg><b></b></div></div>
-    <div id="legend"><div id="where"></div><div id="destinations"></div><div id="mapHelp"></div><div id="drills" hidden><button id="practice" aria-label="Climb + melee drill"><svg><use href="#fist"/></svg>Climb + melee</button><button id="truckTest" hidden><svg><use href="#serviceKey"/></svg>Truck 04</button></div></div>
+    <div id="legend"><div id="where"></div><div id="destinations"></div><div id="mapHelp"></div><div id="drills" hidden><button id="practice" aria-label="Climb + melee drill"><svg><use href="#fist"/></svg>Climb + melee</button><button id="liftTest">Freight lift</button><button id="truckTest" hidden><svg><use href="#serviceKey"/></svg>Truck 04</button></div></div>
   </div>
 </dialog>
 <dialog id="dialog">
@@ -101,6 +112,7 @@
     <label>Graphics<select id="quality"><option value="0">Low</option><option value="1">Medium</option><option value="2">High</option></select></label>
     <label>Look sensitivity<input type="range" id="sens" min="25" max="225" step="5"></label>
     <label>Volume<input type="range" id="vol" min="0" max="100" step="1"></label>
+    <label>Jukebox<input type="range" id="music" min="0" max="100" step="1"></label>
     <label>Rain<input type="checkbox" id="rain"></label>
     <label>Camera bob<input type="checkbox" id="bob"></label>
     <label>Show FPS<input type="checkbox" id="meter"></label>
@@ -111,10 +123,12 @@
     <p>Survive three waves in Millhaven. Use the six passages off Mercer Street to circle the block. Health and charge return between waves. In Field Test, use the map to jump between locations and practice without taking damage.</p>
     <p>Face a ledge and press Jump when the climb prompt appears. Start at the front of a van, then jump again from the hood. Infected can follow you up.</p>
     <p>Face the rungs and move forward or press Jump to take a ladder one floor. Release forward on arrival before changing direction.</p>
+    <p>Across the alley from East End Auto, tap the prompt or press G to unlock the freight shutter. Step inside and use it again to ride. Release both tunnel doors from B1.</p>
+    <p>Face the jukebox at the back of Night Owl Diner. Tap Play jukebox or press J. The song travels with you. Return to stop it.</p>
     <p>Keys are collected automatically. Equipment upgrades last for the current run.</p>
     <p>Tap melee for one punch or hold to repeat. A hit interrupts an infected’s attack. Two hits take down a full-health infected. Try the drill in Field Test’s block map.</p>
     <div id="deskHelp">
-      <dl><dt>Move / look</dt><dd>W A S D &nbsp; / &nbsp; Mouse</dd><dt>Sprint / crouch</dt><dd>Shift &nbsp; / &nbsp; C</dd><dt>Jump / climb</dt><dd>Space</dd><dt>Melee</dt><dd>V, E or middle click</dd><dt>Fire / aim</dt><dd>Left / right click</dd><dt>Recharge</dt><dd>R</dd><dt>Block map</dt><dd>M</dd><dt>Pause</dt><dd>Esc or P</dd><dt>Spawn in Field Test</dt><dd>F</dd></dl>
+      <dl><dt>Move / look</dt><dd>W A S D &nbsp; / &nbsp; Mouse</dd><dt>Sprint / crouch</dt><dd>Shift &nbsp; / &nbsp; C</dd><dt>Jump / climb</dt><dd>Space</dd><dt>Melee</dt><dd>V, E or middle click</dd><dt>Fire / aim</dt><dd>Left / right click</dd><dt>Recharge</dt><dd>R</dd><dt>Jukebox</dt><dd>J</dd><dt>Block map</dt><dd>M</dd><dt>Pause</dt><dd>Esc or P</dd><dt>Spawn in Field Test</dt><dd>F</dd></dl>
       <p>Without mouse capture, drag to look and press X to fire. Arrow keys also turn and tilt the camera.</p>
     </div>
     <div id="mobileHelp"><p>Drag the left stick to move. Push to the edge to sprint. Swipe the scene to look, or drag on the lightning button to aim while firing.</p>
@@ -124,7 +138,7 @@
 </dialog>
 <div id="boot" role="status" aria-live="polite">
   <div class="boot-panel">
-    <div class="boot-brand"><svg><use href="#bolt"/></svg>Dead Current <small>V0.02.4</small></div>
+    <div class="boot-brand"><svg><use href="#bolt"/></svg>Dead Current <small>V0.02.9</small></div>
     <div id="bootStage">Open the game in a browser</div>
     <div class="boot-meter" hidden><div></div></div>
     <p id="bootDetail">This preview hasn’t started the game. On iPhone, open the private play link in Safari while signed into ChatGPT.</p>

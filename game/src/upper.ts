@@ -1,6 +1,7 @@
+import { undergroundName } from './lower.ts'
 // Shared by scene generation, movement, pursuit and the block map. All elevations
 // in the simulation are relative to the sidewalk. The render adds ground(x).
-import { type Point, type Rect, bounds, rx, onStairs, stairMid } from './block.ts'
+import { type Point, type Rect, bounds, auto, rx, onStairs, stairMid } from './block.ts'
 import type { Body, Surface, Ledge } from './traverse.ts'
 export const DECK = 4.06,
   PITCH = 3.28,
@@ -166,6 +167,12 @@ export function nearestTower(p: Point) {
     .reduce((a, b) => (Math.abs(a.z - p.z) < Math.abs(b.z - p.z) ? a : b))
 }
 export function routeName(p: Body) {
+  const lower = undergroundName(p)
+  if (lower) return lower
+  if (p.x < -10 && p.x > -18.5 && p.y < DECK && p.z > 9.05) {
+    if (p.z < auto.parts) return 'East End · Parts'
+    if (p.z > auto.bay) return 'East End · Lift bay'
+  }
   if (onStairs(p)) return 'Pharmacy stairs'
   if (p.y < DECK && p.x > 10 && p.x <= rx.back && p.z > rx.storeNorth && p.z < rx.storeSouth)
     return 'Pharmacy'

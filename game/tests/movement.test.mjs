@@ -1,8 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Game, neutral, STEP, blocks, nearBlock, CONTACT, CAP, random } from '../src/sim.ts'
-import { surfaces } from '../src/traverse.ts'
-import { bounds, ground, portals } from '../src/block.ts'
+import { below, onLowerPlan, baseLevel, topLane, ramp } from '../src/lower.ts'
+import { surfaces, undergroundSurfaces } from '../src/traverse.ts'
+import { groundLimit, bounds, ground, portals } from '../src/block.ts'
 
 function advance(g, seconds, input = {}) {
   const control = { ...neutral(), ...input }
@@ -210,8 +211,25 @@ test('jump and climb stress across the block never leaves the map or lodges a pl
       advance(g, 0.27, { forward: 1, sprint: rand() > 0.47 })
       const p = g.p
       if (p.climb) continue
-      assert.ok(Math.abs(p.x) < 27.181 && p.z >= -30.681 && p.z <= 21.681 && p.y >= 0 && p.y < 3.8)
-      for (const s of surfaces)
+      // Only the open P1 doorway can take an actor through the east boundary.
+      const down = below(p)
+      if (down) {
+        assert.ok(
+          onLowerPlan(p, 0.3199) && p.y >= baseLevel(p) - 0.001 && p.y < baseLevel(p) + 3.8,
+          JSON.stringify([p.x, p.y, p.z]),
+        )
+      } else {
+        const threshold = p.x >= bounds.east - 0.32 && p.x < ramp.edge && topLane(p.z, 0.3199)
+        assert.ok(
+          (Math.abs(p.x) < 27.181 || threshold) &&
+            p.z >= -30.681 &&
+            p.z <= groundLimit(p.x) - 0.319 &&
+            p.y >= 0 &&
+            p.y < 3.8,
+          JSON.stringify([p.x, p.y, p.z]),
+        )
+      }
+      for (const s of down ? undergroundSurfaces : surfaces)
         if (s.h > p.y + 0.00001 || !s.label)
           assert.ok(!nearBlock(p.x, p.z, 0.3199, s), JSON.stringify([s.label, p.x, p.y, p.z]))
     }

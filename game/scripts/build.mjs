@@ -21,21 +21,25 @@ for (const part of [cssTag, startTag, gameTag])
   if (!html.includes(part)) throw Error('Build tag missing ' + part)
 const inline = (js) => '<script>' + js.replace(/<\/script/gi, '<\\/script') + '</script>'
 fs.mkdirSync('dist', { recursive: true })
+const track = 'audio/stratospheric-dogfight.mp3'
+const song = fs.readFileSync(track)
 const offline = html
+  .replace('./' + track, () => 'data:audio/mpeg;base64,' + song.toString('base64'))
   .replace(cssTag, () => '<style>' + css + '</style>')
   .replace(startTag, () => inline(startup))
   .replace(gameTag, () => inline(game))
-fs.writeFileSync('dist/Dead-Current-v0.02.4.html', offline)
+fs.writeFileSync('dist/Dead-Current-v0.02.9.html', offline)
 if (process.argv.includes('--site')) {
   const dir = '../dist/'
-  fs.mkdirSync(dir, { recursive: true })
-  fs.writeFileSync(dir + 'game-0024.js', game)
-  fs.writeFileSync(dir + 'start-0024.js', startup)
+  fs.mkdirSync(dir + 'audio', { recursive: true })
+  fs.writeFileSync(dir + track, song)
+  fs.writeFileSync(dir + 'game-0029.js', game)
+  fs.writeFileSync(dir + 'start-0029.js', startup)
   fs.writeFileSync(
     dir + 'index.html',
     html
       .replace(cssTag, () => '<style>' + css + '</style>')
-      .replace(startTag, '<script src="./start-0024.js"></script>')
-      .replace(gameTag, '<script defer src="./game-0024.js"></script>'),
+      .replace(startTag, '<script src="./start-0029.js"></script>')
+      .replace(gameTag, '<script defer src="./game-0029.js"></script>'),
   )
 }

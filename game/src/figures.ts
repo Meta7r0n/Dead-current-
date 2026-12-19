@@ -266,7 +266,7 @@ export class Horde {
         a = m.walk,
         hit = m.pain / 0.15,
         swipe = Math.sin((m.wind / 0.34) * pi)
-      const base = ground(m.x) + 0.004 + m.y
+      const base = ground(m.x, m.y) + 0.004 + m.y
       const reach = m.climb ? Math.sin(m.climb.progress * Math.PI) : 0,
         stumble = m.stagger / 0.35
       shade.visible = !m.climb && m.grounded

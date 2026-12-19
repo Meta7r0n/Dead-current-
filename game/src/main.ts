@@ -1,3 +1,5 @@
+import { below, lockedDoor } from './lower.ts'
+import { atJukebox, Jukebox } from './jukebox.ts'
 import { routeName, roomAt, DECK } from './upper.ts'
 import { boot, phase, compact, lowBoot, touchDevice } from './startup.ts'
 import { areaAt, places, ground } from './block.ts'
@@ -23,12 +25,15 @@ const icon = (id: string, symbol: string, name: string) => {
 }
 const canvas = $<HTMLCanvasElement>('#view')
 async function launch() {
+  const sound = new Sound()
+  const music = new Jukebox($<HTMLAudioElement>('#song'), sound)
   await phase('Starting the 3D view', 14)
   canvas.addEventListener('webglcontextlost', (event) => {
     event.preventDefault()
     const openDialog = document.querySelector<HTMLDialogElement>('dialog[open]')
     if (openDialog) openDialog.close()
     document.exitPointerLock?.()
+    music?.stop()
     boot.fail(
       'Graphics interrupted',
       'The browser stopped the 3D view. Restart with low graphics to reduce memory use.',
@@ -52,8 +57,7 @@ async function launch() {
   await phase('Preparing the infected', 78)
   const horde = new Horde(scene.world, scene.material),
     gun = new Projector(scene.material)
-  const tracer = new Tracer(scene.world),
-    sound = new Sound()
+  const tracer = new Tracer(scene.world)
   const demo = new Game(true)
   for (const [x, z] of [
     [0.08, 11.05],
@@ -80,12 +84,13 @@ async function launch() {
   const plan = $<HTMLDialogElement>('#blockMap')
   let zone = -1
   function inside() {
-    return ![0, 3, 7].includes(areaAt(game.p))
+    return below(game.p) || ![0, 3, 7].includes(areaAt(game.p))
   }
   const defaults = {
     quality: compact ? 0 : 1,
     sens: 100,
     vol: 65,
+    music: 62,
     rain: true,
     bob: true,
     meter: false,
@@ -115,10 +120,11 @@ async function launch() {
     }
     sound.muted = prefs.muted
     sound.volume = prefs.vol / 100
+    music.mix(prefs.music / 100)
     sound.levels(active(), prefs.rain, inside())
     const muted = prefs.vol === 0 || prefs.muted
     icon('mute', muted ? 'muted' : 'speaker', muted ? 'Enable sound' : 'Mute sound')
-    for (const key of ['quality', 'sens', 'vol'] as const)
+    for (const key of ['quality', 'sens', 'vol', 'music'] as const)
       $<HTMLInputElement>('#' + key).value = String(prefs[key])
     for (const key of ['rain', 'bob', 'meter'] as const) $<HTMLInputElement>('#' + key).checked = prefs[key]
     el('fps').hidden = !prefs.meter
@@ -127,7 +133,7 @@ async function launch() {
     } catch {}
     dirty = true
   }
-  for (const key of ['quality', 'sens', 'vol'] as const) {
+  for (const key of ['quality', 'sens', 'vol', 'music'] as const) {
     const node = $<HTMLInputElement>('#' + key)
     node.oninput = () => {
       prefs[key] = Number(node.value)
@@ -228,6 +234,8 @@ async function launch() {
       el('again').hidden = lost
       $('#again span').textContent = field ? 'Reset test' : 'Restart run'
     }
+    if (home || screen === 'end') music.stop()
+    music.setActive(playing)
     sound.levels(playing, prefs.rain, inside())
     previous = performance.now()
     accum = 0
@@ -235,6 +243,7 @@ async function launch() {
     ;(document.activeElement as HTMLElement)?.blur()
   }
   function begin(field = false) {
+    music.stop()
     game = new Game(field)
     tracer.ttl = 0
     resume()
@@ -264,7 +273,7 @@ async function launch() {
     if (dialog.open || plan.open || !el('boot').hidden) return
     fromPlay = active()
     if (fromPlay) pause()
-    const current = screen === 'home' ? 0 : areaAt(game.p)
+    const current = screen === 'home' ? 0 : below(game.p) ? (game.p.x < 10 ? -1 : 6) : areaAt(game.p)
     const field = game.mode === 'field' && screen === 'paused'
     const travel = field
       ? (i: number) => {
@@ -277,8 +286,8 @@ async function launch() {
     const canvas = $<HTMLCanvasElement>('#floorPlan')
     const player = screen === 'home' ? places[0] : game.p
     const task = screen === 'home' ? 'search' : game.task
-    drawPlan(canvas, player, current, travel, task)
-    el('routeCaption').hidden = task === 'search'
+    drawPlan(canvas, player, current, travel, task, screen !== 'home' && game.freight.linked)
+    el('routeCaption').hidden = task === 'search' || below(player)
     $('#routeCaption b').textContent = task === 'open' ? 'Truck 04 open' : 'Truck 04 · rear'
     canvas.style.cursor = field ? 'pointer' : 'default'
     const menu = el('destinations')
@@ -298,6 +307,13 @@ async function launch() {
     })
     str('where', screen === 'home' ? 'Start on Mercer Street' : (routeName(game.p) ?? places[current].name))
     el('drills').hidden = !field
+    el('liftTest').onclick = () => {
+      if (!field || !game.relocate(4)) return
+      Object.assign(game.p, { x: -23.45, z: 16, yaw: -Math.PI / 2, pitch: 0.09 })
+      fromPlay = true
+      tracer.ttl = 0
+      closeMap()
+    }
     el('truckTest').hidden = task !== 'carrying'
     el('truckTest').onclick = () => {
       if (!field || !game.truckTest()) return
@@ -340,6 +356,27 @@ async function launch() {
   el('start').onclick = () => begin()
   el('field').onclick = () => begin(true)
   el('summon').onclick = summon
+  const gateButton = el('freight')
+  function operate() {
+    if (!active() || !game.useFreight()) return
+    gateButton.blur()
+    gateButton.hidden = true
+  }
+  gateButton.onclick = operate
+  window.addEventListener('keydown', (e) => {
+    if (e.code === 'KeyG' && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey) operate()
+  })
+  const playButton = el('jukebox')
+  function useRecord() {
+    if (!active() || !atJukebox(game.p)) return
+    sound.click()
+    music.toggle()
+    playButton.blur()
+  }
+  playButton.onclick = useRecord
+  window.addEventListener('keydown', (e) => {
+    if (e.code === 'KeyJ' && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey) useRecord()
+  })
   el('again').onclick = () => begin(game.mode === 'field')
   el('continue').onclick = () => {
     if (game.state === 'lost') return begin()
@@ -362,8 +399,9 @@ async function launch() {
       field = g.mode === 'field'
     str('wave', field ? 'Field test' : 'Wave ' + pad(g.wave))
     str('left', g.remaining + ' infected')
-    if (areaAt(p) !== zone) {
-      zone = areaAt(p)
+    const district = below(p) ? 6 : areaAt(p)
+    if (district !== zone) {
+      zone = district
 
       sound.levels(true, prefs.rain, inside())
     }
@@ -383,6 +421,7 @@ async function launch() {
     else if (step?.ride)
       label = (input.touch ? 'Ladder' : action + ' / Ladder') + (step.ride.up ? ' up' : ' down')
     else if (step) label = (input.touch ? '↑' : 'Space') + '  /  Climb ' + step.surface.label
+    else if (g.freight.hint(p)) label = g.freight.hint(p)
     else if (g.notice > 0) label = g.objective
     else if (g.atTruck && g.task === 'search') label = 'Locked · Dispatch key required'
     else if (g.task === 'search' && p.y >= DECK && roomAt(p)?.side === -1) label = 'Collect the key'
@@ -397,11 +436,13 @@ async function launch() {
       el('jumpBtn').classList.toggle('down', step?.ride?.up === false)
     }
     const cueIcon =
-      step?.ride || p.climb?.ride
-        ? 'ladder'
-        : step || p.climb || (!g.notice && !g.atTruck && !roomAt(p))
-          ? 'climb'
-          : 'serviceKey'
+      lockedDoor(p) || g.freight.hint(p)
+        ? 'serviceKey'
+        : step?.ride || p.climb?.ride
+          ? 'ladder'
+          : step || p.climb || (!g.notice && !g.atTruck && !roomAt(p))
+            ? 'climb'
+            : 'serviceKey'
     const badge = $('#actionCue use')
     if (badge.getAttribute('href') !== '#' + cueIcon) badge.setAttribute('href', '#' + cueIcon)
     el('meleeBtn').classList.toggle('striking', p.swing > 0.15)
@@ -436,11 +477,48 @@ async function launch() {
           : 'WASD  Move   /   Click  Fire   /   V  Melee   /   M  Map'
       else hint = 'Drag to look  /  X  Fire  /  V  Melee  /  P  Pause'
     }
-    el('help').hidden = !hint
+    const use = g.freight.action(p)
+    gateButton.hidden = !use
+    if (use) {
+      str('freightAction', use)
+      str(
+        'freightLabel',
+        use === 'Unlock tunnel'
+          ? 'B1  ⇄  P2  ·  Both gates'
+          : use === 'Unlock shutter'
+            ? 'Freight 01  ·  Manual release'
+            : use.startsWith('Ride')
+              ? 'Walk out to ' + (below(p) ? 'B1' : 'Service Alley')
+              : 'Freight 01  ·  ' + (below(p) ? 'B1' : 'Service Alley'),
+      )
+    }
+    const near = atJukebox(p)
+    playButton.hidden = !near
+    if (near) {
+      str('jukeAction', music.action)
+      const elapsed = Math.floor(music.time)
+      const timer = Math.floor(elapsed / 60) + ':' + pad(elapsed % 60)
+      str(
+        'jukeTitle',
+        music.failed
+          ? 'Audio unavailable'
+          : music.engaged
+            ? music.muted
+              ? 'Muted'
+              : music.playing
+                ? 'tronnald  ·  ' + timer
+                : 'Loading record…'
+            : 'Stratospheric Dogfight',
+      )
+      playButton.classList.toggle('spinning', music.playing)
+      el('jukeTime').style.transform = 'scaleX(' + (music.duration ? music.time / music.duration : 0) + ')'
+    }
+    el('help').hidden = !hint || near || !!use || !!g.freight.hint(p)
     str('help', hint)
     dirs.clearRect(0, 0, 360, 360)
     for (const m of g.mobs)
       if (m.hp > 0) {
+        if (below(m) !== below(p) && Math.abs(m.y - p.y) > 2.2) continue
         const dx = m.x - p.x,
           dz = m.z - p.z,
           d = Math.hypot(dx, dz)
@@ -467,6 +545,8 @@ async function launch() {
     const m = scene.material.uniforms,
       ratio = scene.w / scene.h
     scene.street.syncItems(screen === 'home' ? demo : game)
+    scene.street.syncFreight(screen === 'home' ? demo.freight : game.freight)
+    scene.street.syncRecord(music.playing, music.time, music.pulse())
     if (screen === 'home') {
       // Slight animation on the title screen, while keeping the silhouettes legible.
       const y = ratio < 1 ? 0.216 - ratio * 0.45 : -0.06
@@ -492,14 +572,14 @@ async function launch() {
       const fov = (ratio < 1 ? 77 : 65) - p.aim * 20
       scene.view(
         p.x,
-        p.y + p.eye + ground(p.x) + Math.sin(2 * p.bob) * 0.021 * bob - (prefs.bob ? p.land * 0.052 : 0),
+        p.y + p.eye + ground(p.x, p.y) + Math.sin(2 * p.bob) * 0.021 * bob - (prefs.bob ? p.land * 0.052 : 0),
         p.z,
         p.yaw,
         p.pitch,
         0.008 * bob * Math.cos(p.bob) + (prefs.bob ? p.impact * 0.096 : 0),
         fov,
       )
-      m.pulse.value.set(p.x + Math.sin(p.yaw), p.y + p.eye + ground(p.x) - 0.1, p.z - Math.cos(p.yaw))
+      m.pulse.value.set(p.x + Math.sin(p.yaw), p.y + p.eye + ground(p.x, p.y) - 0.1, p.z - Math.cos(p.yaw))
       m.flash.value = p.flash / 0.075
       tracer.update(dt)
       for (const event of g.effects) {

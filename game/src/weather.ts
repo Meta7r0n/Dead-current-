@@ -169,7 +169,7 @@ export function weather(world: T.Scene, noise: T.Texture, glows: Glow[], compact
       float f=mod(float(gl_VertexID),2.);
       p+=vec3(-.041,.344,0.)*f;
       a=amount*(.14-.12*f)*smoothstep(.1,3.,distance(p,cameraPosition));
-      bool shelter = (abs(p.x)>9.96 && abs(p.x)<18.5) || (p.x>=18.5 && p.z<=-10. && p.z>=-24.);
+      bool shelter = p.x< -27.45 || p.x>27.48 || (abs(p.x)>9.96 && abs(p.x)<18.5) || (p.x>=18.5 && p.z<=-10. && p.z>=-24.);
       bool canopy = abs(p.x)>7.5 && abs(p.x)<10.35;
       if((shelter && p.y<7.1)||(canopy && p.y<4.21))a=0.;
       gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);

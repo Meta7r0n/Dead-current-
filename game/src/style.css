@@ -1311,3 +1311,52 @@ body:has(#boot:not([hidden])) :is(#overlay, #tools, #hud) {
     font-size: 11px;
   }
 }
+
+/* Only within reach of the Night Owl cabinet. */
+:is(#jukebox,#freight) {
+  position:absolute;
+  left:50%;
+  bottom:max(9vh,env(safe-area-inset-bottom));
+  transform:translateX(-50%);
+  z-index:2;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:10px;
+  padding:9px 14px;
+  min-height:48px;
+  border:1px solid #9fe2d081;
+  border-radius:3px;
+  background:linear-gradient(110deg,#133636f7,#0b1419f5 75%);
+  box-shadow:0 4px 16px #0007;
+  text-align:left;
+  color:#fff6d9;
+  letter-spacing:.06em;
+  touch-action:manipulation;
+}
+:is(#jukebox,#freight):active {background:#234545}
+:is(#jukebox,#freight) svg{width:26px;height:26px;color:#98ffeb;stroke-width:1.45;fill:none;stroke:currentColor}
+:is(#jukebox,#freight) strong{display:block;text-transform:uppercase;font:800 clamp(12px,1.5vmin,16px) Arial,sans-serif;letter-spacing:.09em}
+:is(#jukebox,#freight) small{display:block;font:600 clamp(9px,1.2vmin,12px) var(--mono);letter-spacing:0;text-transform:none;color:#ffd28f;margin-top:3px;white-space:nowrap}
+:is(#jukebox,#freight) kbd{border:1px solid #ffefc59c;padding:3px 7px;font:700 14px var(--mono);border-radius:3px}
+.touch :is(#jukebox,#freight) kbd{display:none}
+:is(#jukebox,#freight) i{position:absolute;bottom:0;left:0;width:100%;height:2px;background:#89ffe1;transform-origin:left}
+:is(#jukebox,#freight).spinning svg{animation:juketurn 2s linear infinite}
+@keyframes juketurn{to{transform:rotate(360deg)}}
+@media (max-aspect-ratio:1/1){
+  .touch :is(#jukebox,#freight){bottom:calc(var(--bottom) - 4px);padding:6px 7px;gap:6px}
+}
+@media (max-height:450px){
+  :is(#jukebox,#freight){bottom:max(4vh,env(safe-area-inset-bottom));padding:6px 9px;gap:7px}
+}
+@media (max-aspect-ratio:1/1) and (max-width:379px){
+  .touch :is(#jukebox,#freight) svg{display:none}
+  .touch :is(#jukebox,#freight){padding:4px}
+  .touch :is(#jukebox,#freight) small{font-size:8px}
+  .touch #health{width:22vw}
+}
+
+#freight{border-color:#ffc36c;pointer-events:auto;background:linear-gradient(105deg,#4e3017f5,#10191efc 74%);box-shadow:inset 3px 0 #ffad40,0 4px 16px #0009}
+#freight svg{color:#ffc36c}
+#drills{flex-wrap:wrap}
+#liftTest{color:#ffd080}

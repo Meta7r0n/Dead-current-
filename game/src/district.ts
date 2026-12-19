@@ -1,7 +1,10 @@
+import { ramp } from './lower.ts'
+import { buildLower } from './garage.ts'
 import type * as T from 'three'
 import { Batch, BRICK, GLASS, STONE, LIT, FABRIC, TILE } from './art.ts'
+import { buildAutoShop } from './auto.ts'
 import { buildPharmacy } from './pharmacy.ts'
-import { doors, walls, fitted, rx } from './block.ts'
+import { doors, walls, fitted, rx, auto } from './block.ts'
 import { random } from './sim.ts'
 type Glow = (x: number, y: number, z: number, size: number, color: number, strength?: number) => void
 const pi = Math.PI,
@@ -47,7 +50,7 @@ export function buildDistrict(
   }
   for (const s of [-1, 1]) {
     b.b(18.93 * s, 0.052, -4.5, 17.23, 0.173, 53, 0x605e5b, STONE)
-    if (s < 0) b.b(14.25 * s, 3.62, -4.5, 8.5, 0.36, 53, 0x484745, STONE)
+    if (s < 0) b.b(14.25 * s, 3.62, (auto.bay - 31) / 2, 8.5, 0.36, auto.bay + 31, 0x484745, STONE)
     else
       for (const [start, end] of [
         [-31, rx.north],
@@ -101,37 +104,30 @@ export function buildDistrict(
       continue
     }
     if (garage || hotel || diner) continue
-    // Through passages. The Rialto has a marquee and ticket posters, the others have recessed shutters.
-    const rialto = id === 'rialto'
+    if (id === 'auto') {
+      buildAutoShop(world, material, uv, glow)
+      continue
+    }
+    // Rialto marquee and ticket posters.
     for (const a of [-1, 1]) {
       const edge = z + a * (w / 2 - 0.034)
-      for (const y of [0.4, 1.26, 2.92]) b.b(s * 14.25, y, edge, 8.19, 0.095, 0.09, rialto ? brass : chrome)
+      for (const y of [0.4, 1.26, 2.92]) b.b(s * 14.25, y, edge, 8.19, 0.095, 0.09, brass)
       for (const x of [11.2, 13.3, 15.32, 17.31]) {
-        b.b(s * x, 1.65, edge, 0.13, 3.19, 0.14, rialto ? brass : iron)
-        if (rialto) {
-          b.b(s * x, 1.86, edge - a * 0.081, 0.66, 1.81, 0.11, 0x7a2d28)
-          for (const h of [1.12, 2.61]) b.b(s * x, h, edge - a * 0.141, 0.67, 0.04, 0.036, brass)
-          for (const r of [-1, 1])
-            b.b(s * x + r * 0.105, 1.87, edge - a * 0.149, 0.07, 0.96, 0.026, amber, LIT, 0, 0, r * 0.24)
-        }
-      }
-      if (!rialto) {
-        b.b(s * 14.25, 1.58, edge - a * 0.016, 5.61, 2.84, 0.042, 0x454a4b)
-        for (let j = 0; j < 18; j++)
-          b.b(s * 14.25, 0.25 + j * 0.151, edge - a * 0.055, 5.61, 0.024, 0.036, 0x757877)
-        b.label(s * 14.25, 1.65, edge - a * 0.083, 1.72, 0.42, uv.shop, a === 1 ? pi : 0)
+        b.b(s * x, 1.65, edge, 0.13, 3.19, 0.14, brass)
+        b.b(s * x, 1.86, edge - a * 0.081, 0.66, 1.81, 0.11, 0x7a2d28)
+        for (const h of [1.12, 2.61]) b.b(s * x, h, edge - a * 0.141, 0.67, 0.04, 0.036, brass)
+        for (const r of [-1, 1])
+          b.b(s * x + r * 0.105, 1.87, edge - a * 0.149, 0.07, 0.96, 0.026, amber, LIT, 0, 0, r * 0.24)
       }
       for (const t of [11.97, 14.25, 16.53]) {
         b.b(s * t, 3.26, edge - a * 0.29, 0.12, 0.18, 0.15, iron)
         b.b(s * t, 3.1, edge - a * 0.29, 0.095, 0.16, 0.1, color, LIT)
       }
     }
-    if (rialto) {
-      b.b(-14.25, 0.148, z, 8.46, 0.013, 2.51, 0x722821, FABRIC)
-      for (const a of [-1, 1]) b.b(-14.25, 0.158, z + a * 1.12, 8.46, 0.013, 0.052, brass)
-      for (let j = 0; j < 14; j++)
-        for (const a of [-1, 1]) b.s(-10.51 - j * 0.57, 3.18, z + a * 1.14, 0.1, 0.1, 0.1, 0xffdea2, LIT)
-    }
+    b.b(-14.25, 0.148, z, 8.46, 0.013, 2.51, 0x722821, FABRIC)
+    for (const a of [-1, 1]) b.b(-14.25, 0.158, z + a * 1.12, 8.46, 0.013, 0.052, brass)
+    for (let j = 0; j < 14; j++)
+      for (const a of [-1, 1]) b.s(-10.51 - j * 0.57, 3.18, z + a * 1.14, 0.1, 0.1, 0.1, 0xffdea2, LIT)
     for (const x of [12, 16.5]) tube(s * x, 3.23, z + 0.87, color, 1.22)
     finish()
   }
@@ -196,14 +192,6 @@ export function buildDistrict(
         )
       }
       b.label(x, 2.13, z + 0.332, 2.8, 0.49, uv.coffee)
-    } else if (kind === 'jukebox') {
-      b.b(x, 0.83, z, w, 1.37, d, oak)
-      b.c(x, 1.52, z, w, d, w, brass, 0, pi / 2)
-      b.c(x, 1.52, z - 0.422, 0.94, 0.03, 0.94, black, 0, pi / 2)
-      b.ring(x, 1.52, z - 0.452, 0.84, 0.84, 0.29, mint, LIT)
-      b.b(x, 1.125, z - 0.464, 0.82, 0.241, 0.12, amber, LIT)
-      for (let i = -3; i <= 3; i++) b.b(x + i * 0.12, 0.63, z - 0.45, 0.035, 0.57, 0.049, brass)
-      glow(x, 1.51, z - 0.5, 1.68, mint, 0.6)
     }
   }
   for (const x of [-15.93, -12.58]) tube(x, 3.21, 2, mint, 2.62)
@@ -298,7 +286,7 @@ export function buildDistrict(
   b.b(22.99, 4.32, -10.126, 9.13, 0.87, 0.26, 0x696769, STONE)
   b.b(22.99, 4.759, -10.126, 9.23, 0.078, 0.29, brass)
   b.b(18.58, 1.27, -23.94, 17.67, 0.52, 0.13, 0x27516a)
-  b.label(21.16, 1.85, -23.843, 2.13, 1.15, uv.p1)
+  b.label(21.33, 2.37, -23.843, 2.13, 1.15, uv.p1)
   for (const x of [12.26, 15.75, 19.49, 23.17, 26.71]) {
     b.b(x, 0.15, -21.22, 0.072, 0.018, 5.51, 0xc1a75f)
     if (x < 23) b.b(x, 0.151, -12.36, 0.072, 0.017, 4.52, 0xc1a75f)
@@ -360,16 +348,33 @@ export function buildDistrict(
   // Outer edge of the block. Loading shutters and the service runs create depth above the alleys.
   for (const side of [-1, 1]) {
     b.frame(side * 27.5, 0, 0, (-side * pi) / 2, () => {
-      b.b(0, 7.306, -0.43, 61, 14.8, 0.86, 0x554845, BRICK)
-      for (const y of [0.59, 3.83, 4.14, 10.31, 14.61]) b.b(0, y, 0.048, 59, 0.151, 0.222, iron)
+      // Cut the eastern wall and its lower trim right through, keeping the upper floors.
+      const spans =
+        side < 0
+          ? [
+              [-30.5, -17.6],
+              [-14.4, 30.5],
+            ]
+          : [
+              [-30.5, ramp.top - ramp.half],
+              [ramp.top + ramp.half, 30.5],
+            ]
+      b.b(0, 8.856, -0.43, 61, 11.7, 0.86, 0x554845, BRICK)
+      for (const [start, end] of spans) {
+        b.b((start + end) / 2, 1.456, -0.43, end - start, 3.1, 0.86, 0x554845, BRICK)
+        b.b((start + end) / 2, 0.59, 0.048, end - start, 0.151, 0.222, iron)
+      }
+      for (const y of [3.83, 4.14, 10.31, 14.61]) b.b(0, y, 0.048, 59, 0.151, 0.222, iron)
       for (let j = -5; j <= 5; j++) {
         const u = j * 4.03
-        if (j % 2 === 0) {
+        if (j === -4 && side === 1) {
+          buildLower(world, material, uv, glow)
+        } else if (j % 2 === 0 && !(side === -1 && j === -4)) {
           b.b(u, 1.719, 0.04, 3.53, 3.23, 0.103, black)
           b.b(u, 1.698, 0.105, 3.2, 2.97, 0.04, 0x414547)
           for (let k = 0; k < 15; k++) b.b(u, 0.29 + k * 0.193, 0.136, 3.21, 0.042, 0.032, 0x666965)
           b.b(u, 3.43, 0.27, 3.83, 0.119, 0.73, iron)
-        } else {
+        } else if (j % 2 !== 0) {
           for (const s of [-1, 1]) b.c(u + s * 0.91, 7.26, 0.116, 0.108, 14.5, 0.108, iron)
           b.b(u, 1.61, 0.127, 1.39, 1.657, 0.21, 0x435551)
           b.label(u, 1.72, 0.24, 0.857, 0.441, uv.live)
@@ -418,7 +423,9 @@ export function buildDistrict(
       )
     }
     for (const a of [-1, 1]) {
-      const z = side === 1 ? (a === 1 ? 18 : -24) : a * 19
+      // The north garage wall carries the P1 bay sign.
+      if (side === 1 && a === -1) continue
+      const z = side === 1 ? 18 : a * 19
       b.label(
         side * 22.81,
         2.52,

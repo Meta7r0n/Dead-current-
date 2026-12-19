@@ -32,6 +32,50 @@ export const pharmacyTray = {
   z: pharmacyCases[2].z + 0.55,
   y: pharmacyCases[2].h + 0.03,
 }
+// Looking east from Service Alley, parts are north, repairs south.
+// The single deeper bay has its own boundary behind the street cordon.
+export const auto = {
+  x: -14.25,
+  parts: 13.7,
+  bay: 18.3,
+  back: 26,
+  width: 5.96,
+  post: 1.77,
+  carZ: 22.06,
+  rise: 2.03,
+}
+export const groundLimit = (x: number) => (x < -10 && x > -18.5 ? auto.back : bounds.south)
+export const liftPosts = [-1, 1].map((side) => ({
+  kind: 'hoist',
+  x: auto.x + side * auto.post,
+  z: auto.carZ,
+  w: 0.57,
+  d: 0.7,
+  h: 4.16,
+}))
+export const garageEquipment = [
+  { kind: 'toolwall', x: auto.x, z: 9.52, w: 7.72, d: 0.94, h: 1.07 },
+  { kind: 'oilRack', x: -17.79, z: 22.88, w: 0.69, d: 3.82, h: 2.25 },
+  { kind: 'wheels', x: -10.79, z: 24.99, w: 0.8, d: 0.8, h: 1.43 },
+  { kind: 'compressor', x: -10.89, z: 20.49, w: 0.89, d: 1.01, h: 1.75 },
+  ...liftPosts,
+]
+// Raised vehicle and swing arms block shots and jumping while leaving a walkable lane.
+export const overheadLift = [
+  { x: auto.x, z: auto.carZ, w: 2.04, d: 4.62, bottom: auto.rise + 0.21, h: auto.rise + 0.96 },
+  { x: auto.x, z: auto.carZ + 0.17, w: 1.84, d: 2.51, bottom: auto.rise + 0.96, h: auto.rise + 1.52 },
+  ...[-1, 1].flatMap((s) => [
+    { x: auto.x + s * 1.2, z: auto.carZ, w: 1.23, d: 1.95, bottom: auto.rise - 0.012, h: auto.rise + 0.23 },
+    ...[-1.388, 1.471].map((offset) => ({
+      x: auto.x + s * 0.98,
+      z: auto.carZ + offset,
+      w: 0.27,
+      d: 0.75,
+      bottom: auto.rise,
+      h: auto.rise + 0.77,
+    })),
+  ]),
+]
 export const doors = [
   { id: 'rialto', side: -1, z: -12, size: 3.8, label: 'Rialto' },
   { id: 'diner', side: -1, z: 2, size: 3.6, label: 'Night Owl' },
@@ -42,12 +86,36 @@ export const doors = [
 ]
 export const places = [
   { name: 'Mercer Street', short: 'Mercer', x: -0.55, z: 12, yaw: 0, color: '#e8cab1' },
-  { name: 'Night Owl Diner', short: 'Diner', x: -14.75, z: 3.65, yaw: 0.02, color: '#7fe2d5' },
+  {
+    name: 'Night Owl Diner',
+    short: 'Diner',
+    x: -14.75,
+    z: 3.65,
+    yaw: 0.02,
+    color: '#7fe2d5',
+    arrival: { x: -14.3, z: 6.02, yaw: Math.PI, pitch: -0.255 },
+  },
   { name: 'Rialto Arcade', short: 'Rialto', x: -11.5, z: -12, yaw: -Math.PI / 2, color: '#ffac7e' },
   { name: 'Service Alley', short: 'Alley', x: -21.2, z: 12.9, yaw: -0.18, color: '#83c2cb' },
-  { name: 'East End Auto', short: 'Auto', x: -11.45, z: 16, yaw: -Math.PI / 2, color: '#c2bd98' },
+  {
+    name: 'East End Auto',
+    short: 'Auto',
+    x: -11.45,
+    z: 16,
+    yaw: -Math.PI / 2,
+    color: '#c2bd98',
+    arrival: { x: -18.97, z: 16, yaw: Math.PI / 2, pitch: 0.015 },
+  },
   { name: 'Laurel Hotel', short: 'Hotel', x: 12.75, z: -3.7, yaw: 2.86, color: '#ffb262' },
-  { name: 'Parking Garage', short: 'Garage', x: 11.6, z: -17, yaw: 1.49, color: '#9ccaff' },
+  {
+    name: 'Parking Garage',
+    short: 'Garage',
+    x: 11.6,
+    z: -17,
+    yaw: 1.49,
+    color: '#9ccaff',
+    arrival: { x: 23.72, z: -16.125, yaw: Math.PI / 2, pitch: 0.036 },
+  },
   { name: 'Utility Yard', short: 'Yard', x: 20.65, z: 12.8, yaw: 0.21, color: '#e9c86f' },
   {
     name: 'Pharmacy Walk',
@@ -77,7 +145,7 @@ function wall(
   walls.push({ x: (x1 + x2) / 2, z: (z1 + z2) / 2, w: x2 - x1, d: z2 - z1, finish, h })
 }
 wall(-27.5, -10, -31, -19, 'brick', 10)
-wall(-27.5, -10, 19, 22, 'brick', 10)
+wall(-27.5, -18.5, 19, 22, 'brick', 10)
 wall(10, 27.5, -31, -24, 'concrete', 9)
 wall(10, 27.5, 18, 22, 'brick', 9)
 // West and east crossings through the bases of the original buildings.
@@ -102,7 +170,23 @@ for (const door of doors) {
     wall(10, 18.5, hi, rx.north, 'partition')
     wall(10, 18.5, rx.south, end, 'shop')
     wall(rx.end, 18.5, rx.north, rx.south, 'rear', 4.06)
-  } else if (['auto', 'rialto'].includes(door.id)) {
+  } else if (door.id === 'auto') {
+    for (const [l, r] of [
+      [x1, auto.x - auto.width / 2],
+      [auto.x + auto.width / 2, x2],
+    ]) {
+      wall(l, r, lo - 0.29, lo, 'partition')
+      wall(l, r, hi, hi + 0.29, 'partition')
+    }
+    for (const [l, r] of [
+      [x1, x1 + 0.36],
+      [x2 - 0.36, x2],
+    ]) {
+      wall(l, r, 9.05, lo, 'shop')
+      wall(l, r, hi, auto.back, 'shop', 5)
+    }
+    wall(x1, x2, auto.back - 0.3, auto.back, 'concrete', 5)
+  } else if (door.id === 'rialto') {
     wall(x1, x2, start, lo, 'partition')
     wall(x1, x2, hi, end, 'partition')
   } else {
@@ -118,14 +202,16 @@ wall(-18.5, -10, -5.04, -4.75, 'partition')
 wall(-18.5, -10, 8.75, 9.05, 'partition')
 wall(10, 18.5, -10.16, -9.8, 'partition')
 wall(10, 18.5, 3.75, 4.08, 'partition')
+export const jukebox = { kind: 'jukebox', x: -14.3, z: 8.26, w: 1.12, d: 0.83, h: 1.96 }
 export const fitted = [
   ...pharmacyCases,
+  ...garageEquipment,
   { kind: 'counter', x: -16.4, z: -1.94, w: 1.12, d: 4.56, h: 1.22 },
   { kind: 'shelf', x: -14.38, z: -4.48, w: 6.88, d: 0.53, h: 2.45 },
   { kind: 'booth', x: -11.52, z: -1.96, w: 2.16, d: 3.17, h: 1.31 },
   { kind: 'booth', x: -11.52, z: 6.12, w: 2.16, d: 3.17, h: 1.31 },
   { kind: 'booth', x: -17.02, z: 6.12, w: 2.14, d: 3.17, h: 1.31 },
-  { kind: 'jukebox', x: -14.3, z: 8.26, w: 1.12, d: 0.83, h: 1.83 },
+  jukebox,
   { kind: 'desk', x: 14.13, z: 1.24, w: 4.71, d: 1.14, h: 1.25 },
   { kind: 'mail', x: 14.19, z: 3.43, w: 5.6, d: 0.55, h: 2.7 },
   { kind: 'sofa', x: 14.35, z: -8.91, w: 3.55, d: 1.1, h: 1.16 },
@@ -152,4 +238,5 @@ export const portals: Point[] = [
   { x: 26.7, z: 16.6 },
   { x: 26.7, z: 1.5 },
 ]
-export const ground = (x: number) => Math.max(0, Math.min(0.15, (Math.abs(x) - 6.1) * 0.25))
+export const ground = (x: number, y = 0) =>
+  y < -1.7 ? 0.15 : Math.max(0, Math.min(0.15, (Math.abs(x) - 6.1) * 0.25))

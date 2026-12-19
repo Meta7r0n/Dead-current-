@@ -1,12 +1,38 @@
 # Dead Current • The Blackout
 
-**v0.02.4 / Mercer Pharmacy** is a single-player, first-person survival prototype set in downtown Millhaven, NJ. The build is a complete three-wave encounter with an optional endless continuation.
+**v0.02.9 / Freight lift and service tunnel** is a single-player, first-person survival prototype set in downtown Millhaven, NJ. The build is a complete three-wave encounter with an optional endless continuation.
 
 ## Walking the block
 
 Six routes connect Mercer Street to two back lanes. On the west side, walk through the Rialto, follow Service Alley south, then return through East End Auto. The Night Owl Diner cuts across the middle. On the east side, head through the garage, circle the utility yard and return via Pharmacy Walk. The Laurel Hotel lobby gives you another way back to the street.
 
 Press M or tap the folded map to pause and see your position. In Field Test, selecting a numbered destination clears the practice targets, restores the projector and puts you at that location. In Survival you travel on foot. Both modes use the same map.
+
+## Service Alley and B1
+
+Face the freight shutter across Service Alley from East End Auto. In Field Test, choose **Block map → Freight lift** to start nearby. Walk up and press **G** or tap **Unlock shutter**. Step inside, choose **Ride to B1**, then turn around to exit through the same opening. You can call the lift back from either landing.
+
+Cross the utility room to the door opposite the lift. Use **Unlock tunnel** there to open both gates for this run. Turn left and then right to reach P2. The underground map shows the connection. Infected can follow you through the open passage. They wait at the landing when the lift leaves.
+
+## P2 lower garage
+
+Choose **Field Test → Block map → 7 Parking Garage** to face the raised shutter on the east wall. Walk down through the double-width opening and turn right at each of the two P2 arrows. In Survival, enter the same ramp on foot. Infected can follow you both ways. The red sedan is in the north bay below the P1 sign. The blue stripe follows both curved outer walls, leaving the landings open.
+
+Under the parking lot and alley, twenty numbered spaces flank a central aisle. Four cars, eight pillars and eight crates break up the sightlines. Use the map to see the lower floor, then follow the cyan P1 signs back up. The door directly across from the ramp opens from B1. The dispatch key still opens Truck 04.
+
+## Night Owl jukebox
+
+In Field Test, pick **Block map → 2 Night Owl Diner** to face the jukebox. In Survival, enter the diner and look between the red booths on the south wall. Step up to the cabinet and tap **Play jukebox** or press **J** to start “Stratospheric Dogfight” by tronnald. The turntable spins at 45 rpm and the lights respond to the music.
+
+The song plays once across the block. You can fight, move, and change areas while listening. Use the cabinet again to stop it, or let it finish and then play it again. Opening the map or pausing holds your place. Ending or resetting a run clears playback. Adjust the Jukebox slider independently in Settings. The main volume and mute control apply to music and effects together.
+
+The hosted game loads the original MP3 on the first play request. The standalone HTML embeds the same audio for offline play. The source package includes the supplied track at `audio/stratospheric-dogfight.mp3`.
+
+## East End Auto
+
+In Field Test, select **Block map → 5 East End Auto** to face Mercer Street from Service Alley. Both roll-ups are raised. Turn left to visit the parts bench along the shared Night Owl wall. Turn right to enter the repair bay. Run under the car or take either side aisle and loop behind the lift. Infected can follow all three routes. The steel posts provide cover, while the open space under the car leaves a clear line of fire.
+
+The lift stays raised. The tools and supplies are scenery. The center passage stays open in both directions.
 
 ## Mercer Pharmacy
 
@@ -52,13 +78,15 @@ Open the HTML in `dist` in a modern desktop browser with WebGL 2 and hardware ac
 | Melee | V, E or middle mouse | Fist |
 | Crouch | Hold C | Toggle down arrow |
 | Recharge | R | Circular arrow |
+| Jukebox | J near the cabinet | Tap Play jukebox or Stop jukebox |
+| Shutter, lift and tunnel | G | Tap the nearby action prompt |
 | Pause | P or Escape | Pause button |
 | Block map | M | Folded map |
 | Field Test spawn | F | Spawn infected |
 
 If the mouse stays visible, drag to look, press X to fire, and use P to pause. If Escape releases pointer lock, the game automatically pauses. Switching tabs pauses the run.
 
-The Settings menu offers a frame counter, camera bob, rain, volume, sensitivity, and graphics presets. Low lowers internal resolution and skips the planar reflection pass. Medium and High use reflections. Only preferences are saved, subject to browser storage availability.
+The Settings menu offers a frame counter, camera bob, rain, master and jukebox volumes, sensitivity, and graphics presets. Low lowers internal resolution and skips the planar reflection pass. Medium and High use reflections. Only preferences are saved, subject to browser storage availability.
 
 ## Build and test
 
@@ -93,6 +121,10 @@ Use `npm run build -- --site` from the game folder to also emit a static site in
 | src/access.ts | Walkable decks, doors, utility vehicle detailing and mission objects |
 | src/hands.ts | First-person glove and sleeve animation for climbs and punches |
 | src/block.ts and src/plan.ts | Shared wall and furniture layout, destination points, map drawing |
+| src/cabinet.ts and src/jukebox.ts | Diner cabinet, animated vinyl, playback and audio analysis |
+| src/freight.ts and src/service.ts | Lift travel, shutters, tunnel gates, utility room and signs |
+| src/lower.ts and src/garage.ts | P2 geometry, ramp heights, collision, parking layout and scenery |
+| src/auto.ts | East End workbench, shop equipment and raised car |
 | src/district.ts and src/cars.ts | Side streets, passageways, interiors, and vehicle panels |
 | src/art.ts | Geometry batching, textures, lighting and surface shaders |
 | src/city.ts | Facades, trucks, signs, utility poles, street details |
@@ -101,11 +133,15 @@ Use `npm run build -- --site` from the game folder to also emit a static site in
 | src/weather.ts and src/tracer.ts | Rain, smoke, fire, glow and electrical effects |
 | src/input.ts and src/sound.ts | Keyboard, pointer, touch and synthesized audio |
 | src/main.ts, src/logo.ts, src/style.css and index.html | State, title artwork, menus and HUD |
-| scripts/build.mjs | Inlines CSS, code and the Three.js license into a standalone HTML file |
+| scripts/build.mjs | Inlines CSS, code, the supplied MP3 and the Three.js license into a standalone HTML file |
 | tests | Simulation tests and Playwright smoke test |
+
+## Future level and side quest ideas
+
+- **Record hunt** — Scatter collectible vinyl records around Millhaven. Each discovery unlocks another song at the Night Owl jukebox. Keep the single current track until the side quest is built.
 
 ## Checkpoint scope
 
-One connected city block with nine landmarks, one fictional arc projector, three visual variations of a common infected and synthesized sound. The art, lettering, effects and models are authored in code. Three.js is bundled under its MIT license. Colliders are simplified boxes and character hit volumes. Navigation uses a shared grid. The two upper rooms and all exterior fire escapes are open. Building rooftops, other upper rooms and power equipment remain scenery. Fire is decorative.
+One connected city block with nine landmarks, one fictional arc projector, three visual variations of a common infected and synthesized effects with an optional jukebox track. The art, lettering, effects and models are authored in code. Three.js is bundled under its MIT license. Colliders are simplified boxes and character hit volumes. Navigation uses a shared grid. The two upper rooms and all exterior fire escapes are open. Building rooftops, other upper rooms and power equipment remain scenery. Fire is decorative.
 
-This release keeps the original three waves and one fictional arc projector. More weapons and the full art review remain future work. Earlier builds are preserved at /v0023.html, /v0022.html, /v0021.html, /v002.html and /v0011.html.
+This release keeps the original three waves and one fictional arc projector. More weapons and the full art review remain future work. Earlier builds are preserved at /v0028.html, /v0027.html, /v0026.html, /v0025.html, /v0024.html, /v0023.html, /v0022.html, /v0021.html, /v002.html and /v0011.html.

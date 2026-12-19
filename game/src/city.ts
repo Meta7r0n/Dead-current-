@@ -1,6 +1,8 @@
 import { buildEscapes, serviceItems, dispatchRoom, utilityDetails } from './access.ts'
 import { DECK, EDGE, FACE } from './upper.ts'
 import { saloon } from './cars.ts'
+import { buildFreight } from './service.ts'
+import { buildJukebox } from './cabinet.ts'
 import { buildDistrict } from './district.ts'
 import { doors } from './block.ts'
 import * as T from 'three'
@@ -96,6 +98,10 @@ export function streetSigns(compact = false) {
   panel('stairs', 1660, 951, 382, 78, 'STAIRS  /  02', '#ffe0a5', '#513116', false)
   panel('floorTwo', 1258, 245, 232, 201, '02', '#ffcf7c', '#233334', false)
   panel('supply', 1778, 1370, 260, 93, 'SUPPLY', '#dcffeb', '#1e453f', false)
+  panel('parts', 1860, 1060, 178, 76, 'PARTS', '#ffe898', '#482611', false)
+  panel('bay', 1860, 1142, 178, 76, 'LIFT 01', '#b9ebff', '#153653', false)
+  panel('oil', 1860, 1226, 178, 76, 'OIL', '#ecdfa5', '#842b20', false)
+  panel('service', 977, 788, 298, 119, 'SERVICE', '#f1d6a2', '#73281a', false)
   const map = new T.CanvasTexture(ctx.canvas)
   map.anisotropy = compact ? 1 : 4
   return { map, uv }
@@ -188,7 +194,15 @@ export async function city(
   commit()
   await phase('Raising the storefronts', 55)
   // Facades are assembled in local space, facing +Z.
-  function facade(type: string, w: number, levels: number, color: number, room: boolean, opening: number) {
+  function facade(
+    type: string,
+    w: number,
+    levels: number,
+    color: number,
+    room: boolean,
+    opening: number,
+    workshop: boolean,
+  ) {
     const top = levels * 3.28 + 4.6
     const tone = type === 'hotel' ? 0x94816d : 0x6d6a65
     const bottom = opening ? 3.45 : 0
@@ -197,6 +211,11 @@ export async function city(
       // The lower two storeys and the cut through their floor are built in world space.
       const roof = DECK + 0.15 + 2.8
       b.b(0, (top + roof) / 2, -4.08, w, top - roof, 8.16, color, BRICK)
+    } else if (workshop) {
+      // The repair bay crosses the seam between two upper facades.
+      const ceiling = 4.72
+      b.b(0, (top + ceiling) / 2, -4.08, w, top - ceiling, 8.16, color, BRICK)
+      if (type === 'shop') b.b(0, 4.07, -0.154, w, 1.3, 0.27, color, BRICK)
     } else if (room) dispatchRoom(b, uv, top, bottom, color)
     else b.b(0, (top + bottom) / 2, -4.08, w, top - bottom, 8.16, color, BRICK)
     b.b(0, opening ? 3.59 : 2, 0.05, w, opening ? 0.84 : 4.01, 0.21, iron, STONE)
@@ -317,6 +336,7 @@ export async function city(
           colors[i],
           (side === -1 && z === 2) || (side === 1 && z === 11),
           doors.find((d) => d.side === side && d.z === z)?.size ?? 0,
+          side === -1 && z >= 16,
         ),
       )
       commit()
@@ -352,16 +372,32 @@ export async function city(
     }
     const z = side < 0 ? -31.2 : 22.2
     b.frame(0, 0, z, side < 0 ? 0 : pi, () => {
+      // Terminate the south cordon within the garage masonry on both sides.
+      const half = side > 0 ? 10.15 : 10.5
       for (let i = -3; i <= 3; i++) {
-        b.b(i * 3, 0.59, 0, 2.98, 1.18, 0.65, 0x76716a, STONE)
-        b.b(i * 3, 1.15, 0, 3, 0.18, 0.76, 0xbfa059)
+        const l = Math.max(-half, i * 3 - 1.5),
+          r = Math.min(half, i * 3 + 1.5)
+        b.b((l + r) / 2, 0.59, 0, r - l - 0.02, 1.18, 0.65, 0x76716a, STONE)
+        b.b((l + r) / 2, 1.15, 0, r - l, 0.18, 0.76, 0xbfa059)
         b.c(i * 3, 1.69, 0, 0.09, 3.5, 0.09, dark)
         for (let k = 0; k < 12; k++) {
-          b.line([i * 3 - 1.5 + k * 0.25, 1.23, 0], [i * 3 + k * 0.25, 3.28, 0], 0.018, iron, 0, true)
-          b.line([i * 3 + 1.5 - k * 0.25, 1.23, 0], [i * 3 - k * 0.25, 3.28, 0], 0.018, iron, 0, true)
+          for (const sign of [-1, 1]) {
+            const x = i * 3 + sign * (k * 0.25 - 1.5)
+            const start = Math.max(0, -half - x * sign),
+              end = Math.min(1.5, half - x * sign)
+            if (start < end)
+              b.line(
+                [x + sign * start, 1.23 + (start * 2.05) / 1.5, 0],
+                [x + sign * end, 1.23 + (end * 2.05) / 1.5, 0],
+                0.018,
+                iron,
+                0,
+                true,
+              )
+          }
         }
       }
-      b.b(0, 3.28, 0, 21, 0.054, 0.054, iron)
+      b.b(0, 3.28, 0, 2 * half, 0.054, 0.054, iron)
       b.label(0, 1.92, 0.13, 3.5, 1.1, uv.warning)
       for (const x of [-6, 6]) {
         b.label(x, 0.68, 0.34, 2.36, 0.5, uv.danger)
@@ -540,5 +576,11 @@ export async function city(
   }
   await phase('Opening the side streets', 68)
   buildDistrict(world, material, uv, glow)
-  return { glows, floor, syncItems: serviceItems(world, material, uv) }
+  return {
+    glows,
+    floor,
+    syncFreight: buildFreight(world, material, glow),
+    syncRecord: buildJukebox(world, material, glow),
+    syncItems: serviceItems(world, material, uv),
+  }
 }

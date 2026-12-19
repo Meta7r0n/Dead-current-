@@ -69,10 +69,11 @@ export class Scene {
   draw(t: number, rain: boolean) {
     const { renderer: r, camera: c, mirrorCam: mc, material: m } = this
     this.fx.clock.value = m.uniforms.t.value = t
-    this.fx.rain.visible = rain
+    const inBasement = c.position.y < -0.36
+    this.fx.rain.visible = rain && !inBasement
     m.uniforms.wet.value = +rain
-    m.uniforms.reflectOn.value = +(this.quality > 0)
-    if (this.quality > 0) {
+    m.uniforms.reflectOn.value = +(this.quality > 0 && !inBasement)
+    if (this.quality > 0 && !inBasement) {
       mc.copy(c)
       mc.position.y = -c.position.y
       mc.rotation.x = -c.rotation.x

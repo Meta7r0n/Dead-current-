@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#101419">
-<title>Dead Current • The Blackout — v0.02.4</title>
+<title>Dead Current • The Blackout — v0.02.9</title>
 <style>:root {
   color-scheme: dark;
   --paper: #f1eee1;
@@ -1318,6 +1318,55 @@ body:has(#boot:not([hidden])) :is(#overlay, #tools, #hud) {
     font-size: 11px;
   }
 }
+
+/* Only within reach of the Night Owl cabinet. */
+:is(#jukebox,#freight) {
+  position:absolute;
+  left:50%;
+  bottom:max(9vh,env(safe-area-inset-bottom));
+  transform:translateX(-50%);
+  z-index:2;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:10px;
+  padding:9px 14px;
+  min-height:48px;
+  border:1px solid #9fe2d081;
+  border-radius:3px;
+  background:linear-gradient(110deg,#133636f7,#0b1419f5 75%);
+  box-shadow:0 4px 16px #0007;
+  text-align:left;
+  color:#fff6d9;
+  letter-spacing:.06em;
+  touch-action:manipulation;
+}
+:is(#jukebox,#freight):active {background:#234545}
+:is(#jukebox,#freight) svg{width:26px;height:26px;color:#98ffeb;stroke-width:1.45;fill:none;stroke:currentColor}
+:is(#jukebox,#freight) strong{display:block;text-transform:uppercase;font:800 clamp(12px,1.5vmin,16px) Arial,sans-serif;letter-spacing:.09em}
+:is(#jukebox,#freight) small{display:block;font:600 clamp(9px,1.2vmin,12px) var(--mono);letter-spacing:0;text-transform:none;color:#ffd28f;margin-top:3px;white-space:nowrap}
+:is(#jukebox,#freight) kbd{border:1px solid #ffefc59c;padding:3px 7px;font:700 14px var(--mono);border-radius:3px}
+.touch :is(#jukebox,#freight) kbd{display:none}
+:is(#jukebox,#freight) i{position:absolute;bottom:0;left:0;width:100%;height:2px;background:#89ffe1;transform-origin:left}
+:is(#jukebox,#freight).spinning svg{animation:juketurn 2s linear infinite}
+@keyframes juketurn{to{transform:rotate(360deg)}}
+@media (max-aspect-ratio:1/1){
+  .touch :is(#jukebox,#freight){bottom:calc(var(--bottom) - 4px);padding:6px 7px;gap:6px}
+}
+@media (max-height:450px){
+  :is(#jukebox,#freight){bottom:max(4vh,env(safe-area-inset-bottom));padding:6px 9px;gap:7px}
+}
+@media (max-aspect-ratio:1/1) and (max-width:379px){
+  .touch :is(#jukebox,#freight) svg{display:none}
+  .touch :is(#jukebox,#freight){padding:4px}
+  .touch :is(#jukebox,#freight) small{font-size:8px}
+  .touch #health{width:22vw}
+}
+
+#freight{border-color:#ffc36c;pointer-events:auto;background:linear-gradient(105deg,#4e3017f5,#10191efc 74%);box-shadow:inset 3px 0 #ffad40,0 4px 16px #0009}
+#freight svg{color:#ffc36c}
+#drills{flex-wrap:wrap}
+#liftTest{color:#ffd080}
 </style>
 </head>
 <body>
@@ -1348,7 +1397,18 @@ body:has(#boot:not([hidden])) :is(#overlay, #tools, #hud) {
 </defs></svg>
 <canvas id="view" aria-label="Mercer Street, Millhaven"></canvas>
 <div id="shade"></div><div id="damage"></div><div id="grain"></div>
+<audio id="song" preload="none" playsinline data-track="./audio/stratospheric-dogfight.mp3"></audio>
 <div id="hud" hidden>
+  <button type="button" id="freight" hidden>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h18v18H3z M9 7v10m-3-7 3-3 3 3m3 7V7m-3 7 3 3 3-3"/></svg>
+    <span><strong id="freightAction"></strong><small id="freightLabel"></small></span>
+    <kbd>G</kbd>
+  </button>
+  <button type="button" id="jukebox"  hidden>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="3"/><path d="M5 12a7 7 0 0 1 7-7m7 7a7 7 0 0 1-7 7"/></svg>
+    <span><strong id="jukeAction">Play jukebox</strong><small id="jukeTitle">Stratospheric Dogfight</small></span>
+    <kbd>J</kbd><i id="jukeTime"></i>
+  </button>
   <div id="wavePanel"><div class="waveLine"><span class="rake"></span><b id="wave"></b></div><div class="label"><svg><use href="#skull"/></svg><span id="left"></span></div><div class="label" id="area"></div><div id="job" hidden><svg><use href="#serviceKey"/></svg><span></span></div></div>
   <div id="callout"></div>
   <canvas id="direction" width="360" height="360"></canvas>
@@ -1391,7 +1451,7 @@ body:has(#boot:not([hidden])) :is(#overlay, #tools, #hud) {
       <button id="mainMenu"><svg><use href="#back"/></svg>Main menu</button>
     </div>
   </section>
-  <footer><span>V0.02.4</span><span class="rule"></span><button id="mapLink"><svg><use href="#plan"/></svg>Block map</button><button data-panel="controls"><svg><use href="#key"/></svg>Controls</button></footer>
+  <footer><span>V0.02.9</span><span class="rule"></span><button id="mapLink"><svg><use href="#plan"/></svg>Block map</button><button data-panel="controls"><svg><use href="#key"/></svg>Controls</button></footer>
 </main>
 <div id="tools">
   <output id="fps" hidden></output>
@@ -1404,7 +1464,7 @@ body:has(#boot:not([hidden])) :is(#overlay, #tools, #hud) {
   <div id="mapHeader"><h3 id="planTitle">Millhaven <span>/ Block 04</span></h3><button id="mapReturn" autofocus><svg><use href="#back"/></svg><span>Back</span></button></div>
   <div id="mapContents">
     <div id="mapBody"><canvas id="floorPlan" aria-label="Mercer Street and six passages to Service Alley and the Utility Yard"></canvas><div id="routeCaption" hidden><svg><use href="#serviceKey"/></svg><b></b></div></div>
-    <div id="legend"><div id="where"></div><div id="destinations"></div><div id="mapHelp"></div><div id="drills" hidden><button id="practice" aria-label="Climb + melee drill"><svg><use href="#fist"/></svg>Climb + melee</button><button id="truckTest" hidden><svg><use href="#serviceKey"/></svg>Truck 04</button></div></div>
+    <div id="legend"><div id="where"></div><div id="destinations"></div><div id="mapHelp"></div><div id="drills" hidden><button id="practice" aria-label="Climb + melee drill"><svg><use href="#fist"/></svg>Climb + melee</button><button id="liftTest">Freight lift</button><button id="truckTest" hidden><svg><use href="#serviceKey"/></svg>Truck 04</button></div></div>
   </div>
 </dialog>
 <dialog id="dialog">
@@ -1414,6 +1474,7 @@ body:has(#boot:not([hidden])) :is(#overlay, #tools, #hud) {
     <label>Graphics<select id="quality"><option value="0">Low</option><option value="1">Medium</option><option value="2">High</option></select></label>
     <label>Look sensitivity<input type="range" id="sens" min="25" max="225" step="5"></label>
     <label>Volume<input type="range" id="vol" min="0" max="100" step="1"></label>
+    <label>Jukebox<input type="range" id="music" min="0" max="100" step="1"></label>
     <label>Rain<input type="checkbox" id="rain"></label>
     <label>Camera bob<input type="checkbox" id="bob"></label>
     <label>Show FPS<input type="checkbox" id="meter"></label>
@@ -1424,10 +1485,12 @@ body:has(#boot:not([hidden])) :is(#overlay, #tools, #hud) {
     <p>Survive three waves in Millhaven. Use the six passages off Mercer Street to circle the block. Health and charge return between waves. In Field Test, use the map to jump between locations and practice without taking damage.</p>
     <p>Face a ledge and press Jump when the climb prompt appears. Start at the front of a van, then jump again from the hood. Infected can follow you up.</p>
     <p>Face the rungs and move forward or press Jump to take a ladder one floor. Release forward on arrival before changing direction.</p>
+    <p>Across the alley from East End Auto, tap the prompt or press G to unlock the freight shutter. Step inside and use it again to ride. Release both tunnel doors from B1.</p>
+    <p>Face the jukebox at the back of Night Owl Diner. Tap Play jukebox or press J. The song travels with you. Return to stop it.</p>
     <p>Keys are collected automatically. Equipment upgrades last for the current run.</p>
     <p>Tap melee for one punch or hold to repeat. A hit interrupts an infected’s attack. Two hits take down a full-health infected. Try the drill in Field Test’s block map.</p>
     <div id="deskHelp">
-      <dl><dt>Move / look</dt><dd>W A S D &nbsp; / &nbsp; Mouse</dd><dt>Sprint / crouch</dt><dd>Shift &nbsp; / &nbsp; C</dd><dt>Jump / climb</dt><dd>Space</dd><dt>Melee</dt><dd>V, E or middle click</dd><dt>Fire / aim</dt><dd>Left / right click</dd><dt>Recharge</dt><dd>R</dd><dt>Block map</dt><dd>M</dd><dt>Pause</dt><dd>Esc or P</dd><dt>Spawn in Field Test</dt><dd>F</dd></dl>
+      <dl><dt>Move / look</dt><dd>W A S D &nbsp; / &nbsp; Mouse</dd><dt>Sprint / crouch</dt><dd>Shift &nbsp; / &nbsp; C</dd><dt>Jump / climb</dt><dd>Space</dd><dt>Melee</dt><dd>V, E or middle click</dd><dt>Fire / aim</dt><dd>Left / right click</dd><dt>Recharge</dt><dd>R</dd><dt>Jukebox</dt><dd>J</dd><dt>Block map</dt><dd>M</dd><dt>Pause</dt><dd>Esc or P</dd><dt>Spawn in Field Test</dt><dd>F</dd></dl>
       <p>Without mouse capture, drag to look and press X to fire. Arrow keys also turn and tilt the camera.</p>
     </div>
     <div id="mobileHelp"><p>Drag the left stick to move. Push to the edge to sprint. Swipe the scene to look, or drag on the lightning button to aim while firing.</p>
@@ -1437,7 +1500,7 @@ body:has(#boot:not([hidden])) :is(#overlay, #tools, #hud) {
 </dialog>
 <div id="boot" role="status" aria-live="polite">
   <div class="boot-panel">
-    <div class="boot-brand"><svg><use href="#bolt"/></svg>Dead Current <small>V0.02.4</small></div>
+    <div class="boot-brand"><svg><use href="#bolt"/></svg>Dead Current <small>V0.02.9</small></div>
     <div id="bootStage">Open the game in a browser</div>
     <div class="boot-meter" hidden><div></div></div>
     <p id="bootDetail">This preview hasn’t started the game. On iPhone, open the private play link in Safari while signed into ChatGPT.</p>
@@ -1448,6 +1511,6 @@ body:has(#boot:not([hidden])) :is(#overlay, #tools, #hud) {
     </div>
   </div>
 </div>
-<script src="./start-0024.js"></script>
-<script defer src="./game-0024.js"></script>
+<script src="./start-0029.js"></script>
+<script defer src="./game-0029.js"></script>
 </body></html>
