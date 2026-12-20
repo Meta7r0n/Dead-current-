@@ -2,6 +2,12 @@ import { region, theaterFloor, theaterMove, theaterSolids } from './rialto.ts'
 import type { Freight } from './freight.ts'
 import {
   equipment,
+  cellarProps,
+  hatch,
+  hatchLane,
+  hatchMask,
+  onHatchSteps,
+  cellarHeight,
   gates,
   lift,
   inLiftLane,
@@ -72,6 +78,7 @@ export const poles = [
 ]
 export const blocks = [
   ...props,
+  hatchMask,
   ...poles.map(([x, z]) => ({ x, z, w: 0.4, d: 0.4, h: 8, kind: 'pole' })),
   ...walls.map((w) => ({ ...w, kind: w.finish === 'stairwell' ? 'stairwell' : 'wall' })),
   ...fitted,
@@ -116,7 +123,7 @@ export const surfaces: Surface[] = blocks.flatMap((host: Host) => {
   return [{ ...host, host, label: names[kind] ?? '' }]
 })
 export const undergroundSurfaces: Surface[] = [
-  ...[...lowerWalls, ...equipment, ...posts, ...cases].map((host) => ({
+  ...[...lowerWalls, ...equipment, ...cellarProps, ...posts, ...cases].map((host) => ({
     ...host,
     host,
     h: host.kind === 'wall' ? host.h : P2 + host.h,
@@ -154,10 +161,18 @@ export function clear(a: Point, b: Point, r: number, above = 0) {
   const ix = 1 / (b.x - a.x || 1e-9),
     iz = 1 / (b.z - a.z || 1e-9)
   if (below(a) || below(b)) {
-    // Only the P1 threshold joins the two navigation grids.
+    // Each stair mouth joins the two navigation grids at the street.
     if (below(a) !== below(b)) {
       const upper = below(a) ? b : a,
         lower = below(a) ? a : b
+      if (
+        upper.x <= hatch.lip &&
+        lower.x > hatch.lip &&
+        lower.x < hatch.bottom &&
+        hatchLane(a.z, r) &&
+        hatchLane(b.z, r)
+      )
+        return true
       return upper.x >= 26.85 && lower.x >= ramp.edge && topLane(a.z, r) && topLane(b.z, r)
     }
     for (const o of undergroundSurfaces) {
@@ -205,6 +220,20 @@ function solid(b: Surface, y: number) {
   return !b.label || b.h > y + EPS
 }
 export function move(p: Body, dx: number, dz: number, r: number, freight?: Freight, passenger = false) {
+  // Keep both directions on a continuous slope, including the shallow
+  // upper treads where the camera still sees the street.
+  const stairs = onHatchSteps(p)
+  if (
+    stairs ||
+    (freight?.hatchOpen && p.x <= hatch.lip + 0.055 && p.x + dx > hatch.lip && hatchLane(p.z, r) && p.y >= 0)
+  ) {
+    p.x += dx
+    p.z = clamp(p.z + dz, hatch.z - hatch.half + r, hatch.z + hatch.half - r)
+    p.y = cellarHeight(p.x)
+    p.grounded = true
+    p.vy = 0
+    return
+  }
   // Keep the car inaccessible at an empty landing. Players can walk through
   // either open shutter. Infected approach the sill and use the tunnel.
   if (p.x + dx < lift.front + r && inLiftLane(p.z, r) && passenger && freight?.docked(below(p) ? P2 : 0)) {
@@ -288,7 +317,7 @@ function groundMove(p: Body, dx: number, dz: number, r: number) {
 // Only the first surface in the direction of travel can be grabbed. Check the full
 // body-width approach so a corner cannot pull the player through an adjacent wall.
 export function ledge(p: Body, dx: number, dz: number, r = 0.32, reach = 0.83, maxRise = 1.68): Ledge | null {
-  if (p.y >= DECK || onStairs(p) || region(p)) return null
+  if (onHatchSteps(p) || p.y >= DECK || onStairs(p) || region(p)) return null
   const set = below(p) ? undergroundSurfaces : surfaces
   const lip = below(p) ? null : catchAwning(p, dx, dz, reach)
   if (lip && lip.surface.h - p.y <= maxRise) return lip

@@ -1,3 +1,4 @@
+import { buildCellar } from './cellar.ts'
 import { buildRialto } from './theatreArt.ts'
 import { buildEscapes, serviceItems, dispatchRoom, utilityDetails } from './access.ts'
 import { DECK, EDGE, FACE } from './upper.ts'
@@ -585,6 +586,7 @@ export async function city(
   return {
     glows,
     floor,
+    syncCellar: buildCellar(world, material, glow),
     syncFreight: buildFreight(world, material, glow),
     syncRecord: buildJukebox(world, material, glow),
     syncItems: serviceItems(world, material, uv),

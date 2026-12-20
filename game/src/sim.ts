@@ -3,6 +3,10 @@ import { Freight } from './freight.ts'
 import {
   lift,
   gates,
+  hatch,
+  hatchLane,
+  onHatchSteps,
+  inCellar,
   inStorage,
   P2,
   below,
@@ -160,6 +164,7 @@ const walkable = coords.map((p, i) =>
     ? p.z < groundLimit(p.x) && !blocks.some((b) => nearBlock(p.x, p.z, 0.31, b))
     : onLowerPlan(p, 0.31) && !lowerBlocks.some((b) => nearBlock(p.x, p.z, 0.31, b)),
 )
+const hatchCells = coords.map((p, i) => i >= surfaceN && onHatchSteps(p) && p.x === hatch.lip + 0.5)
 const gated = coords.map((p, i) => i >= surfaceN && gates.some((g) => nearBlock(p.x, p.z, 0.27, g)))
 const links = new Int16Array(N * 4).fill(-1)
 function link(i: number, k: number) {
@@ -181,7 +186,16 @@ for (let i = 0; i < N; i++)
       }
     }
   }
-// Same world coordinates on two decks. Only the open P1 shutter joins them.
+// Join only the alley lip. The two locked service doors have no edges.
+for (let z = hatch.z - 1; z <= hatch.z + 1; z += 0.5) {
+  const i = (z - streetGrid.z) * 2 * W + (hatch.lip - streetGrid.x) * 2
+  const j = surfaceN + (z - lowerGrid.z) * 2 * lowerW + (hatch.lip + 0.5 - lowerGrid.x) * 2
+  if (hatchLane(z, 0.31) && walkable[i] && walkable[j]) {
+    link(i, j)
+    link(j, i)
+  }
+}
+// The east ramp connects street and deck at P1.
 for (let z = -17; z <= -15.5; z += 0.5) {
   const a = (z - streetGrid.z) * 2 * W + W - 1
   const b = surfaceN + (z - lowerGrid.z) * 2 * lowerW + (ramp.edge - lowerGrid.x) * 2
@@ -221,6 +235,7 @@ export class Flow {
   next = new Int16Array(N)
   queue = new Int16Array(N)
   cost = new Int16Array(N)
+  hatchOpen = false
   linked = false
   from = -1
   lastLower = false
@@ -245,7 +260,7 @@ export class Flow {
       for (let k = i * 4; k < i * 4 + 4; k++) {
         const j = links[k]
         if (j === -1) break
-        if (this.next[j] !== -1 || (!this.linked && gated[j])) continue
+        if (this.next[j] !== -1 || (!this.hatchOpen && hatchCells[j]) || (!this.linked && gated[j])) continue
         this.next[j] = i
         this.cost[j] = this.cost[i] + 1
         this.queue[end++] = j
@@ -288,7 +303,7 @@ const streetRoofs = surfaces.filter(
   (b) => Math.abs(b.x) < 6.1 && (b.label === 'Car roof' || b.label === 'Van roof'),
 )
 const solidShots = [
-  ...surfaces.filter((o) => o.host.kind !== 'stairwell'),
+  ...surfaces.filter((o) => o.host.kind !== 'stairwell' && o.host.kind !== 'hatch'),
   ...theaterSolids,
   ...upperSolids,
   ...overheadLift,
@@ -442,9 +457,8 @@ export class Game {
   }
   spawn() {
     const p = this.p
-    const candidates: (Point & { y?: number })[] = below(p)
-      ? [...portals, ...lowerSpawns, ...storeSpawns]
-      : portals
+    const candidates: (Point & { y?: number })[] =
+      below(p) && !inCellar(p) ? [...portals, ...lowerSpawns, ...storeSpawns] : portals
     if (this.freight.riding) return false
     const spots = candidates
       .filter((o) => this.wave !== 1 || Math.abs(p.x) > 9.8 || Math.abs(o.x) < 10)
@@ -476,7 +490,7 @@ export class Game {
   summon() {
     if (this.mode !== 'field' || this.freight.riding || this.remaining >= 12) return
     const p = this.p
-    if (region(p) || p.y >= DECK || onStairs(p) || p.climb?.ride) {
+    if (onHatchSteps(p) || region(p) || p.y >= DECK || onStairs(p) || p.climb?.ride) {
       this.spawn()
       return
     }
@@ -668,7 +682,7 @@ export class Game {
       )
         this.beginClimb(rail)
     }
-    if (input.jump && p.grounded && upright && !p.climb) {
+    if (input.jump && !onHatchSteps(p) && p.grounded && upright && !p.climb) {
       const target = input.forward >= -0.1 ? this.climbTarget() : null
       // Continue to clear low barriers with an ordinary running jump.
       if (
@@ -817,7 +831,8 @@ export class Game {
     p.kick *= Math.exp(-dt * 19)
     p.land *= Math.exp(-15 * dt)
     if (this.freight.step(dt, p)) this.effect('key')
-    if (this.freight.linked !== this.flow.linked) {
+    if (this.freight.linked !== this.flow.linked || this.freight.hatchOpen !== this.flow.hatchOpen) {
+      this.flow.hatchOpen = this.freight.hatchOpen
       this.flow.linked = this.freight.linked
       this.flow.from = -1
       this.flow.lastX = Infinity

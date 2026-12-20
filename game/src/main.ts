@@ -308,6 +308,13 @@ async function launch() {
     })
     str('where', screen === 'home' ? 'Start on Mercer Street' : (routeName(game.p) ?? places[current].name))
     el('drills').hidden = !field
+    el('cellarTest').onclick = () => {
+      if (!field || !game.relocate(3)) return
+      Object.assign(game.p, { x: -24.55, z: -16, yaw: Math.PI / 2, pitch: -0.315 })
+      fromPlay = true
+      tracer.ttl = 0
+      closeMap()
+    }
     el('liftTest').onclick = () => {
       if (!field || !game.relocate(4)) return
       Object.assign(game.p, { x: -23.45, z: 16, yaw: -Math.PI / 2, pitch: 0.09 })
@@ -485,13 +492,15 @@ async function launch() {
       str('freightAction', use)
       str(
         'freightLabel',
-        use === 'Unlock tunnel'
-          ? 'B1  ⇄  P2  ·  Both gates'
-          : use === 'Unlock shutter'
-            ? 'Freight 01  ·  Manual release'
-            : use.startsWith('Ride')
-              ? 'Walk out to ' + (below(p) ? 'B1' : 'Service Alley')
-              : 'Freight 01  ·  ' + (below(p) ? 'B1' : 'Service Alley'),
+        use === 'Open hatch'
+          ? 'Rialto  ·  Receiving'
+          : use === 'Unlock tunnel'
+            ? 'B1  ⇄  P2  ·  Both gates'
+            : use === 'Unlock shutter'
+              ? 'Freight 01  ·  Manual release'
+              : use.startsWith('Ride')
+                ? 'Walk out to ' + (below(p) ? 'B1' : 'Service Alley')
+                : 'Freight 01  ·  ' + (below(p) ? 'B1' : 'Service Alley'),
       )
     }
     const near = atJukebox(p)
@@ -547,6 +556,7 @@ async function launch() {
     const m = scene.material.uniforms,
       ratio = scene.w / scene.h
     scene.street.syncItems(screen === 'home' ? demo : game)
+    scene.street.syncCellar(screen === 'home' ? demo.freight : game.freight)
     scene.street.syncFreight(screen === 'home' ? demo.freight : game.freight)
     scene.street.syncRecord(music.playing, music.time, music.pulse())
     if (screen === 'home') {

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#101419">
-<title>Dead Current • The Blackout — v0.02.10</title>
+<title>Dead Current • The Blackout — v0.02.11</title>
 <link rel="stylesheet" href="./src/style.css">
 </head>
 <body>
@@ -89,7 +89,7 @@
       <button id="mainMenu"><svg><use href="#back"/></svg>Main menu</button>
     </div>
   </section>
-  <footer><span>V0.02.10</span><span class="rule"></span><button id="mapLink"><svg><use href="#plan"/></svg>Block map</button><button data-panel="controls"><svg><use href="#key"/></svg>Controls</button></footer>
+  <footer><span>V0.02.11</span><span class="rule"></span><button id="mapLink"><svg><use href="#plan"/></svg>Block map</button><button data-panel="controls"><svg><use href="#key"/></svg>Controls</button></footer>
 </main>
 <div id="tools">
   <output id="fps" hidden></output>
@@ -102,7 +102,7 @@
   <div id="mapHeader"><h3 id="planTitle">Millhaven <span>/ Block 04</span></h3><button id="mapReturn" autofocus><svg><use href="#back"/></svg><span>Back</span></button></div>
   <div id="mapContents">
     <div id="mapBody"><canvas id="floorPlan" aria-label="Mercer Street and six passages to Service Alley and the Utility Yard"></canvas><div id="routeCaption" hidden><svg><use href="#serviceKey"/></svg><b></b></div></div>
-    <div id="legend"><div id="where"></div><div id="destinations"></div><div id="mapHelp"></div><div id="drills" hidden><button id="practice" aria-label="Climb + melee drill"><svg><use href="#fist"/></svg>Climb + melee</button><button id="liftTest">Freight lift</button><button id="truckTest" hidden><svg><use href="#serviceKey"/></svg>Truck 04</button></div></div>
+    <div id="legend"><div id="where"></div><div id="destinations"></div><div id="mapHelp"></div><div id="drills" hidden><button id="practice" aria-label="Climb + melee drill"><svg><use href="#fist"/></svg>Climb + melee</button><button id="liftTest">Freight lift</button><button id="cellarTest">Cellar</button><button id="truckTest" hidden><svg><use href="#serviceKey"/></svg>Truck 04</button></div></div>
   </div>
 </dialog>
 <dialog id="dialog">
@@ -123,6 +123,7 @@
     <p>Survive three waves in Millhaven. Use the six passages off Mercer Street to circle the block. Health and charge return between waves. In Field Test, use the map to jump between locations and practice without taking damage.</p>
     <p>Face a ledge and press Jump when the climb prompt appears. Start at the front of a van, then jump again from the hood. Infected can follow you up.</p>
     <p>Face the rungs and move forward or press Jump to take a ladder one floor. Release forward on arrival before changing direction.</p>
+    <p>Behind the Rialto, face the receiving sign from the short end of the steel hatch. Tap Open hatch or press G to take the stairs down to storage.</p>
     <p>Across the alley from East End Auto, tap the prompt or press G to unlock the freight shutter. Step inside and use it again to ride. Release both tunnel doors from B1.</p>
     <p>Face the jukebox at the back of Night Owl Diner. Tap Play jukebox or press J. The song travels with you. Return to stop it.</p>
     <p>Keys are collected automatically. Equipment upgrades last for the current run.</p>
@@ -138,7 +139,7 @@
 </dialog>
 <div id="boot" role="status" aria-live="polite">
   <div class="boot-panel">
-    <div class="boot-brand"><svg><use href="#bolt"/></svg>Dead Current <small>V0.02.10</small></div>
+    <div class="boot-brand"><svg><use href="#bolt"/></svg>Dead Current <small>V0.02.11</small></div>
     <div id="bootStage">Open the game in a browser</div>
     <div class="boot-meter" hidden><div></div></div>
     <p id="bootDetail">This preview hasn’t started the game. On iPhone, open the private play link in Safari while signed into ChatGPT.</p>

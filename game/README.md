@@ -1,6 +1,6 @@
 # Dead Current • The Blackout
 
-**v0.02.10 / Rialto Theatre** is a single-player, first-person survival prototype set in downtown Millhaven, NJ. The build is a complete three-wave encounter with an optional endless continuation.
+**v0.02.11 / Rialto storage cellar** is a single-player, first-person survival prototype set in downtown Millhaven, NJ. The build is a complete three-wave encounter with an optional endless continuation.
 
 ## Walking the block
 
@@ -13,6 +13,12 @@ Press M or tap the folded map to pause and see your position. In Field Test, sel
 Choose **Field Test → Block map → 3 Rialto Theatre** to face the marquee from Mercer Street. Enter under the lightbox. The passage still runs straight to Service Alley. Turn right opposite the poster wall and climb the center flight. Both side flights turn back and meet at the second-floor snack bar. Take the stairs opposite the counter up to the third floor and turn back toward the locked auditorium doors.
 
 Infected can follow you up and down. The concession stand is scenery. The auditorium interior is reserved for a later build.
+
+## Rialto receiving hatch
+
+Choose **Field Test → Block map → Cellar** or head to Service Alley behind the Rialto. Face the rear entrance and look left for the receiving light. Approach the short end of the steel hatch, press **G** or tap **Open hatch**, then walk down. The hatch stays open for this run. Infected can follow you, and the same stairs lead back out.
+
+The concession racks, film archive, projectors, cameras and rewind bench are scenery. The cellar door and the matching door between the B1 racks stay locked. The freight controls only release the existing P2 tunnel.
 
 ## Service Alley and B1
 
@@ -128,6 +134,7 @@ Use `npm run build -- --site` from the game folder to also emit a static site in
 | src/hands.ts | First-person glove and sleeve animation for climbs and punches |
 | src/block.ts and src/plan.ts | Shared wall and furniture layout, destination points, map drawing |
 | src/cabinet.ts and src/jukebox.ts | Diner cabinet, animated vinyl, playback and audio analysis |
+| src/cellar.ts | Hinged alley hatch, storage racks, film equipment, repair bench and locked doors |
 | src/freight.ts and src/service.ts | Lift travel, shutters, tunnel gates, utility room and signs |
 | src/lower.ts and src/garage.ts | P2 geometry, ramp heights, collision, parking layout and scenery |
 | src/auto.ts | East End workbench, shop equipment and raised car |
@@ -151,4 +158,4 @@ Use `npm run build -- --site` from the game folder to also emit a static site in
 
 One connected city block with nine landmarks, one fictional arc projector, three visual variations of a common infected and synthesized effects with an optional jukebox track. The art, lettering, effects and models are authored in code. Three.js is bundled under its MIT license. Colliders are simplified boxes and character hit volumes. Navigation uses a shared grid. The Rialto foyers, two upper rooms and all exterior fire escapes are open. Building rooftops, other upper rooms and power equipment remain scenery. Fire is decorative.
 
-This release keeps the original three waves and one fictional arc projector. More weapons and the full art review remain future work. Earlier builds are preserved at /v0029.html, /v0028.html, /v0027.html, /v0026.html, /v0025.html, /v0024.html, /v0023.html, /v0022.html, /v0021.html, /v002.html and /v0011.html.
+This release keeps the original three waves and one fictional arc projector. More weapons and the full art review remain future work. Earlier builds are preserved at /v00210.html, /v0029.html, /v0028.html, /v0027.html, /v0026.html, /v0025.html, /v0024.html, /v0023.html, /v0022.html, /v0021.html, /v002.html and /v0011.html.

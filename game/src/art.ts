@@ -455,6 +455,7 @@ void main(){
         light+=lamp(vec3(-8.64,10.2,-12.),6.7,vec3(2.3,1.07,.52),n,v,shine);
       }
     }
+    if(P.z< -13.8&&P.x< -18.4&&P.y>=-.17)light+=lamp(vec3(-19.6,2.5,-16.),5.92,vec3(2.2,1.31,.59),n,v,shine);
     if(P.z>5.3&&P.z<8.76&&abs(P.x+14.3)<2.25){
       light+=lamp(vec3(-14.3,1.65,8.01),1.64,vec3(.08,.88,.77),n,v,shine);
       light+=lamp(vec3(-14.3,.51,7.9),1.18,vec3(1.25,.42,.12),n,v,shine);
@@ -495,7 +496,13 @@ void main(){
     }
     if((P.y<-.17 && P.x<9.81) || P.x< -27.48){
       light=vec3(.24,.3,.35)*(.86+.24*n.y);
-      if(P.x< -27.46){
+      if(P.z< -4.39 && P.x< -9.57){
+        light+=lamp(vec3(-16.8,-1.16,-15.92),6.6,vec3(2.16,1.44,.81),n,v,shine);
+        light+=lamp(vec3(-11.8,-1.2,-13.5),6.,vec3(.72,1.31,1.57),n,v,shine);
+        light+=lamp(vec3(-15.6,-1.24,-8.06),6.65,vec3(2.16,1.44,.86),n,v,shine);
+        light+=lamp(vec3(-12.5,-2.27,-5.98),3.2,vec3(1.78,1.27,.76),n,v,shine);
+        light+=lamp(vec3(-20.,.36,-16.),5.32,vec3(1.88,1.11,.54),n,v,shine);
+      }else if(P.x< -27.46){
          light+=lamp(vec3(-29.4,cameraPosition.y+.96,16.),5.,vec3(1.7,1.64,1.29),n,v,shine);
       }else if(P.x< -9.96){
          float lz=P.z<13.6?11.4:(P.z>18.4?20.6:16.);

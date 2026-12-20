@@ -7,6 +7,10 @@ import {
   stalls,
   retaining,
   gates,
+  cellarWalls,
+  cellar,
+  lockedLinks,
+  hatch,
   serviceWalls,
   serviceFloors,
   lift,
@@ -66,6 +70,17 @@ export function drawPlan(
     const scale = Math.min(canvas.width / 74, canvas.height / 54)
     const midX = 2
     c.setTransform(scale, 0, 0, scale, canvas.width / 2 - midX * scale, canvas.height / 2)
+    rect(
+      (cellar.west + cellar.east) / 2,
+      (cellar.north + cellar.south) / 2,
+      cellar.east - cellar.west,
+      cellar.south - cellar.north,
+      '#624332',
+      '#deac67',
+    )
+    rect((hatch.lip + hatch.bottom) / 2, hatch.z, hatch.bottom - hatch.lip, hatch.half * 2, '#9a8156')
+    for (let i = 0; i < 9; i++) rect(hatch.lip + 0.29 + i * 0.675, hatch.z, 0.12, 2.24, '#f1d2a1')
+    for (const b of cellarWalls) rect(b.x, b.z, b.w, b.d, '#e3c397')
     for (const b of serviceFloors) rect(b.x, b.z, b.w, b.d, b.x < -10 ? '#564735' : '#385057')
     for (const b of serviceWalls) rect(b.x, b.z, b.w, b.d, '#c6cfc8')
     rect(-29.4, lift.z, 3.8, 3.2, '#97723e', '#ffce7e')
@@ -112,6 +127,9 @@ export function drawPlan(
     c.fillText('↑ N', -29, -21)
     c.fillStyle = '#ffce87'
     c.fillText('B1  ·  STORAGE', -19, 6.4)
+    c.fillText('RIALTO', -15, -22)
+    for (const d of lockedLinks) rect(d.x, d.z, 2.26, 0.59, '#ff623c')
+    c.fillStyle = '#ffce87'
     c.fillText('LIFT', -29.4, 12)
     c.fillStyle = linked ? '#8bf4d3' : '#ff9070'
     for (const gate of gates) rect(gate.x, gate.z, 0.68, 3, linked ? '#8bf4d3' : '#ff684a')
@@ -162,6 +180,15 @@ export function drawPlan(
     }
     for (let i = 0; i < 8; i++) rect(rx.start + (i * (rx.end - rx.start)) / 8, stairMid, 0.2, 2.82, '#adcbbe')
     for (const b of walls) rect(b.x, b.z, b.w, b.d, '#121c21', '#627075')
+    for (const s of [-1, 1])
+      rect(
+        (hatch.lip + hatch.wall) / 2,
+        hatch.z + (s * hatch.half) / 2,
+        hatch.wall - hatch.lip,
+        hatch.half,
+        '#59686b',
+        '#ffca71',
+      )
     // Looking down on the Rialto, keep the foyer visible above the passage.
     const theater = region({ ...player, y: player.y ?? 0 })
     if (theater >= 5) {

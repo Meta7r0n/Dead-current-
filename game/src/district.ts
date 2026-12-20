@@ -1,4 +1,4 @@
-import { ramp } from './lower.ts'
+import { ramp, hatch } from './lower.ts'
 import { buildLower } from './garage.ts'
 import type * as T from 'three'
 import { Batch, BRICK, GLASS, STONE, LIT, FABRIC, TILE } from './art.ts'
@@ -50,7 +50,19 @@ export function buildDistrict(
     )
   }
   for (const s of [-1, 1]) {
-    b.b(18.93 * s, 0.052, -4.5, 17.23, 0.173, 53, 0x605e5b, STONE)
+    if (s > 0) b.b(18.93, 0.052, -4.5, 17.23, 0.173, 53, 0x605e5b, STONE)
+    else {
+      // Leave the opening clear all the way to the rear foundation.
+      const n = hatch.z - hatch.half,
+        south = hatch.z + hatch.half
+      for (const [x1, x2, z1, z2] of [
+        [-27.545, -10.315, -31, n],
+        [-27.545, -10.315, south, 22],
+        [-27.545, hatch.lip, n, south],
+        [hatch.wall, -10.315, n, south],
+      ])
+        b.b((x1 + x2) / 2, 0.052, (z1 + z2) / 2, x2 - x1, 0.173, z2 - z1, 0x605e5b, STONE)
+    }
     if (s < 0) {
       for (const [a, d] of [
         [-31, -19],
@@ -416,7 +428,7 @@ export function buildDistrict(
       const x = side * (18.8 + rand() * 8.32),
         z = rand() * 35 - 17.42
       b.b(
-        x,
+        x < hatch.wall && x > hatch.lip - 0.3 && Math.abs(z - hatch.z) < hatch.half + 0.22 ? x - 4.26 : x,
         0.159,
         z,
         0.124 + rand() * 0.19,
