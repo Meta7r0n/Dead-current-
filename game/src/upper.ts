@@ -1,3 +1,4 @@
+import { theaterName } from './rialto.ts'
 import { undergroundName } from './lower.ts'
 // Shared by scene generation, movement, pursuit and the block map. All elevations
 // in the simulation are relative to the sidewalk. The render adds ground(x).
@@ -167,7 +168,7 @@ export function nearestTower(p: Point) {
     .reduce((a, b) => (Math.abs(a.z - p.z) < Math.abs(b.z - p.z) ? a : b))
 }
 export function routeName(p: Body) {
-  const lower = undergroundName(p)
+  const lower = undergroundName(p) ?? theaterName(p)
   if (lower) return lower
   if (p.x < -10 && p.x > -18.5 && p.y < DECK && p.z > 9.05) {
     if (p.z < auto.parts) return 'East End · Parts'
@@ -230,7 +231,12 @@ function wall(s: number, x1: number, x2: number, z1: number, z2: number, bottom 
 for (const { side: s, z } of rooms) {
   wall(s, 10, 10.45, -31, z - 1.28, 3.75, DECK + 2.8)
   wall(s, 10, 10.45, z + 1.28, 22, 3.75, DECK + 2.8)
-  wall(s, 10, 18.5, -31, 22, DECK + 2.8)
+  if (s > 0) wall(s, 10, 18.5, -31, 22, DECK + 2.8)
+  else {
+    wall(s, 10, 18.5, -31, -19, DECK + 2.8)
+    wall(s, 10, 18.5, -5, 22, DECK + 2.8)
+    wall(s, 10, 18.5, -19, -5, 11.1)
+  }
   if (s === 1) {
     wall(1, 10.38, 18.5, -31, rx.stockNorth)
     wall(1, 10.38, 18.5, rx.south, 22)
@@ -241,7 +247,9 @@ for (const { side: s, z } of rooms) {
     wall(1, rx.front, rx.back, rx.stockNorth, rx.stockNorth + 0.76, DECK, DECK + 2.46)
     continue
   }
-  wall(s, 10.38, 18.5, -31, z - 3.96)
+  wall(s, 10.38, 18.5, -31, -19)
+  wall(s, 10.38, 18.5, -5, z - 3.96)
+  wall(s, 10, 10.55, -19, -5, DECK + 2.8)
   wall(s, 10.38, 18.5, z + 3.96, 22)
   wall(s, 15.87, 18.5, z - 3.96, z + 3.96)
   // Workbench and shallow banks of cabinets, leaving the centre aisle open.

@@ -1,3 +1,4 @@
+import { region, entrance, theaterSolids, theaterTarget } from './rialto.ts'
 import { Freight } from './freight.ts'
 import {
   lift,
@@ -19,6 +20,7 @@ import {
   DECK,
   upperSolids,
   upperRoute,
+  type Waypoint,
   approachVehicle,
   ladderAt,
   keyPoint,
@@ -286,7 +288,8 @@ const streetRoofs = surfaces.filter(
   (b) => Math.abs(b.x) < 6.1 && (b.label === 'Car roof' || b.label === 'Van roof'),
 )
 const solidShots = [
-  ...surfaces,
+  ...surfaces.filter((o) => o.host.kind !== 'stairwell'),
+  ...theaterSolids,
   ...upperSolids,
   ...overheadLift,
   ...treads,
@@ -452,7 +455,11 @@ export class Game {
       )
     if (!spots.length) return false
     // Pick by walkable distance so the next wave doesn't queue up across the map.
-    const goal = p.y >= DECK || p.climb?.ride ? (groundEntrance(p) ?? approachVehicle(p, streetRoofs)) : p
+    const goal = region(p)
+      ? entrance
+      : p.y >= DECK || p.climb?.ride
+        ? (groundEntrance(p) ?? approachVehicle(p, streetRoofs))
+        : p
     const routes = spots
       .map((o) => ({ o, d: this.flow.distance(o, goal) }))
       .filter((t) => t.d > 0)
@@ -469,7 +476,7 @@ export class Game {
   summon() {
     if (this.mode !== 'field' || this.freight.riding || this.remaining >= 12) return
     const p = this.p
-    if (p.y >= DECK || onStairs(p) || p.climb?.ride) {
+    if (region(p) || p.y >= DECK || onStairs(p) || p.climb?.ride) {
       this.spawn()
       return
     }
@@ -864,10 +871,23 @@ export class Game {
       const level = Math.max(p.y, m.y)
       const withinHeight = !this.freight.riding && Math.abs(m.y - p.y) < 1.09
       // When a player takes the high ground, pursue to the rim, visibly climb, then attack.
-      const route =
-        onStairs(p) || onStairs(m) || p.y >= DECK || m.y >= DECK || p.climb?.ride
-          ? upperRoute(m, p, streetRoofs)
-          : null
+      const insideTheater = region(m)
+      const headingIn = region(p) && !insideTheater
+      const local =
+        insideTheater ||
+        (headingIn &&
+          !below(m) &&
+          m.y < 1.2 &&
+          Math.abs(m.x - entrance.x) < 0.58 &&
+          m.z < -12 &&
+          m.z >= -13.9)
+      const route: Waypoint | null = local
+        ? theaterTarget(m, p)
+        : headingIn && m.y < DECK && !onStairs(m)
+          ? entrance
+          : onStairs(p) || onStairs(m) || p.y >= DECK || m.y >= DECK || p.climb?.ride
+            ? upperRoute(m, p, streetRoofs)
+            : null
       if (
         route?.board &&
         m.grounded &&
@@ -900,7 +920,7 @@ export class Game {
         }
       }
       const target = route
-        ? onStairs(m) || m.y >= DECK || (m.y > 0 && clear(m, route, 0.26999, m.y))
+        ? local || onStairs(m) || m.y >= DECK || (m.y > 0 && clear(m, route, 0.26999, m.y))
           ? route
           : this.flow.target(m, route)
         : together || (m.y > baseLevel(m) && clear(m, p, 0.26999, m.y))

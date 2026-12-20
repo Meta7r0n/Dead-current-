@@ -1,3 +1,4 @@
+import { region, theaterFloor, theaterMove, theaterSolids } from './rialto.ts'
 import type { Freight } from './freight.ts'
 import {
   equipment,
@@ -72,7 +73,7 @@ export const poles = [
 export const blocks = [
   ...props,
   ...poles.map(([x, z]) => ({ x, z, w: 0.4, d: 0.4, h: 8, kind: 'pole' })),
-  ...walls.map((w) => ({ ...w, kind: 'wall' })),
+  ...walls.map((w) => ({ ...w, kind: w.finish === 'stairwell' ? 'stairwell' : 'wall' })),
   ...fitted,
 ]
 export function nearBlock(x: number, z: number, r: number, b: Rect) {
@@ -165,6 +166,11 @@ export function clear(a: Point, b: Point, r: number, above = 0) {
     }
     return true
   }
+  if (region(a as Body) || region(b as Body)) {
+    for (const o of theaterSolids)
+      if (o.h > above + 1 && o.bottom < above + 1 && entry(a, ix, iz, o, r) <= 1) return false
+    return true
+  }
   if (above >= DECK) {
     for (const b of facade)
       if (b.bottom <= above + 1.42 && b.h > above && entry(a, ix, iz, b, r) <= 1) return false
@@ -182,6 +188,8 @@ export function feet(p: Point, r: number, top = Infinity): Surface | undefined {
       if (b.label && b.h <= top + EPS && b.h > (floor?.h ?? P2) && nearBlock(p.x, p.z, r - EPS, b)) floor = b
     return floor
   }
+  const theater = theaterFloor(p as Body)
+  if (theater) return theater
   if (onStairs(p)) return stepFloor(p.x)
   if (top >= DECK && Number.isFinite(top)) {
     const upper = upperFloor({ ...p, y: top }, r)
@@ -235,6 +243,7 @@ export function move(p: Body, dx: number, dz: number, r: number, freight?: Freig
     }
     return
   }
+  if (theaterMove(p, dx, dz, r)) return
   const wasOn = onStairs(p)
   if (wasOn) {
     p.x += dx
@@ -279,7 +288,7 @@ function groundMove(p: Body, dx: number, dz: number, r: number) {
 // Only the first surface in the direction of travel can be grabbed. Check the full
 // body-width approach so a corner cannot pull the player through an adjacent wall.
 export function ledge(p: Body, dx: number, dz: number, r = 0.32, reach = 0.83, maxRise = 1.68): Ledge | null {
-  if (p.y >= DECK || onStairs(p)) return null
+  if (p.y >= DECK || onStairs(p) || region(p)) return null
   const set = below(p) ? undergroundSurfaces : surfaces
   const lip = below(p) ? null : catchAwning(p, dx, dz, reach)
   if (lip && lip.surface.h - p.y <= maxRise) return lip
@@ -353,6 +362,8 @@ export function stepClimb(body: Body, dt: number) {
 function ceiling(p: Body) {
   if (p.x < lift.front + 0.4 && inLiftLane(p.z)) return baseLevel(p) + 2.64
   if (below(p)) return Math.min(2.81, baseLevel(p) + 3.59)
+  const k = region(p)
+  if (k) return k === 5 && p.z > -12 ? 7.24 : 10.96
   const cap = overhead(p)
   if (cap !== Infinity) return cap + ground(p.x, p.y)
   if (

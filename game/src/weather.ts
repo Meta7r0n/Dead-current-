@@ -171,7 +171,7 @@ export function weather(world: T.Scene, noise: T.Texture, glows: Glow[], compact
       a=amount*(.14-.12*f)*smoothstep(.1,3.,distance(p,cameraPosition));
       bool shelter = p.x< -27.45 || p.x>27.48 || (abs(p.x)>9.96 && abs(p.x)<18.5) || (p.x>=18.5 && p.z<=-10. && p.z>=-24.);
       bool canopy = abs(p.x)>7.5 && abs(p.x)<10.35;
-      if((shelter && p.y<7.1)||(canopy && p.y<4.21))a=0.;
+      if((p.x< -10. && p.x> -18.5 && p.z< -5. && p.z> -19. && p.y<11.5)||(shelter && p.y<7.1)||(canopy && p.y<4.21))a=0.;
       gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
     }`,
       fragmentShader: `varying float a;void main(){gl_FragColor=vec4(.7,.82,.96,a);}`,

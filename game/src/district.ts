@@ -36,6 +36,7 @@ export function buildDistrict(
     glow(x, y - 0.055, z, 2.3, color, 0.42)
   }
   for (const { x, z, w, d, h, finish: k } of walls) {
+    if (k === 'stairwell') continue
     const concrete = k === 'concrete' || k === 'shop'
     b.b(
       x,
@@ -50,8 +51,13 @@ export function buildDistrict(
   }
   for (const s of [-1, 1]) {
     b.b(18.93 * s, 0.052, -4.5, 17.23, 0.173, 53, 0x605e5b, STONE)
-    if (s < 0) b.b(14.25 * s, 3.62, (auto.bay - 31) / 2, 8.5, 0.36, auto.bay + 31, 0x484745, STONE)
-    else
+    if (s < 0) {
+      for (const [a, d] of [
+        [-31, -19],
+        [-13.9, auto.bay],
+      ])
+        b.b(-14.25, 3.62, (a + d) / 2, 8.5, 0.36, d - a, 0x484745, STONE)
+    } else
       for (const [start, end] of [
         [-31, rx.north],
         [rx.south, 22],
@@ -109,7 +115,7 @@ export function buildDistrict(
       continue
     }
     // Rialto marquee and ticket posters.
-    for (const a of [-1, 1]) {
+    for (const a of [1]) {
       const edge = z + a * (w / 2 - 0.034)
       for (const y of [0.4, 1.26, 2.92]) b.b(s * 14.25, y, edge, 8.19, 0.095, 0.09, brass)
       for (const x of [11.2, 13.3, 15.32, 17.31]) {

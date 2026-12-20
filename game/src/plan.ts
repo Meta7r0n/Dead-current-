@@ -12,6 +12,7 @@ import {
   lift,
   obstructions,
 } from './lower.ts'
+import { region } from './rialto.ts'
 import { locker } from './upper.ts'
 import { auto, rx, stairMid, areaAt, bounds, doors, fitted, places, walls, type Point } from './block.ts'
 import { props, poles } from './sim.ts'
@@ -30,7 +31,7 @@ const badges = [
 // Survey drawing at 20 pixels per world metre. Preserve the same north and east as the game.
 export function drawPlan(
   canvas: HTMLCanvasElement,
-  player: Point & { yaw: number },
+  player: Point & { yaw: number; y?: number },
   selected: number,
   travel?: (i: number) => void,
   task = 'search',
@@ -161,6 +162,18 @@ export function drawPlan(
     }
     for (let i = 0; i < 8; i++) rect(rx.start + (i * (rx.end - rx.start)) / 8, stairMid, 0.2, 2.82, '#adcbbe')
     for (const b of walls) rect(b.x, b.z, b.w, b.d, '#121c21', '#627075')
+    // Looking down on the Rialto, keep the foyer visible above the passage.
+    const theater = region({ ...player, y: player.y ?? 0 })
+    if (theater >= 5) {
+      rect(-14.35, -9.54, 7.83, 8.69, '#753e40', '#e2b483')
+      if (theater !== 7) rect(-11.48, -8.06, 1.85, 5.58, '#224548', '#efce91')
+      else rect(-13.3, -11.72, 5.14, 0.39, '#ff784a')
+      for (let j = 0; j < 7; j++) rect(-17.13, -11.4 + j * 0.69, 1.83, 0.31, '#e9bf87')
+    }
+    rect(-14.39, -17.95, 7.67, 1.69, '#884745')
+    for (const x of [-17.05, -14.25, -11.59]) {
+      for (let j = 0; j < 5; j++) rect(x, -16.81 + j * 0.637, x === -14.25 ? 2.89 : 1.89, 0.32, '#d6ac7c')
+    }
     for (const b of [...props, ...fitted]) rect(b.x, b.z, b.w, b.d, '#152125', '#8a9390')
     for (const [x, z] of poles) dot(x, z, 0.247, '#a6a28f')
     rect(locker.x, 1.2, 2.38, 5.47, task === 'open' ? '#3a9b84' : '#ba8a37', '#fff0cb')

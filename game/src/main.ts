@@ -1,3 +1,4 @@
+import { lockedTheater } from './rialto.ts'
 import { below, lockedDoor } from './lower.ts'
 import { atJukebox, Jukebox } from './jukebox.ts'
 import { routeName, roomAt, DECK } from './upper.ts'
@@ -421,6 +422,7 @@ async function launch() {
     else if (step?.ride)
       label = (input.touch ? 'Ladder' : action + ' / Ladder') + (step.ride.up ? ' up' : ' down')
     else if (step) label = (input.touch ? '↑' : 'Space') + '  /  Climb ' + step.surface.label
+    else if (lockedTheater(p)) label = 'Auditorium locked'
     else if (g.freight.hint(p)) label = g.freight.hint(p)
     else if (g.notice > 0) label = g.objective
     else if (g.atTruck && g.task === 'search') label = 'Locked · Dispatch key required'
@@ -436,7 +438,7 @@ async function launch() {
       el('jumpBtn').classList.toggle('down', step?.ride?.up === false)
     }
     const cueIcon =
-      lockedDoor(p) || g.freight.hint(p)
+      lockedTheater(p) || lockedDoor(p) || g.freight.hint(p)
         ? 'serviceKey'
         : step?.ride || p.climb?.ride
           ? 'ladder'

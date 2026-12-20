@@ -95,7 +95,15 @@ export const places = [
     color: '#7fe2d5',
     arrival: { x: -14.3, z: 6.02, yaw: Math.PI, pitch: -0.255 },
   },
-  { name: 'Rialto Arcade', short: 'Rialto', x: -11.5, z: -12, yaw: -Math.PI / 2, color: '#ffac7e' },
+  {
+    name: 'Rialto Theatre',
+    arrival: { x: 1.25, z: -12, yaw: -Math.PI / 2, pitch: 0.28 },
+    short: 'Rialto',
+    x: -11.5,
+    z: -12,
+    yaw: -Math.PI / 2,
+    color: '#ffac7e',
+  },
   { name: 'Service Alley', short: 'Alley', x: -21.2, z: 12.9, yaw: -0.18, color: '#83c2cb' },
   {
     name: 'East End Auto',
@@ -133,7 +141,9 @@ export function areaAt({ x, z }: Point) {
   if (x < 0) return x < -18.5 ? 3 : z < -5 ? 2 : z > 9 ? 4 : 1
   return z < -10 ? 6 : x > 18.5 ? 7 : z < 4 ? 5 : 8
 }
-export const walls: (Rect & { finish: 'brick' | 'shop' | 'rear' | 'partition' | 'concrete' })[] = []
+export const walls: (Rect & {
+  finish: 'brick' | 'shop' | 'rear' | 'partition' | 'concrete' | 'stairwell'
+})[] = []
 function wall(
   x1: number,
   x2: number,
@@ -187,7 +197,7 @@ for (const door of doors) {
     }
     wall(x1, x2, auto.back - 0.3, auto.back, 'concrete', 5)
   } else if (door.id === 'rialto') {
-    wall(x1, x2, start, lo, 'partition')
+    wall(x1, x2, start, lo, 'stairwell')
     wall(x1, x2, hi, end, 'partition')
   } else {
     for (const front of [true, false]) {

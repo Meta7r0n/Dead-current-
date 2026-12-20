@@ -1,12 +1,18 @@
 # Dead Current • The Blackout
 
-**v0.02.9 / Freight lift and service tunnel** is a single-player, first-person survival prototype set in downtown Millhaven, NJ. The build is a complete three-wave encounter with an optional endless continuation.
+**v0.02.10 / Rialto Theatre** is a single-player, first-person survival prototype set in downtown Millhaven, NJ. The build is a complete three-wave encounter with an optional endless continuation.
 
 ## Walking the block
 
 Six routes connect Mercer Street to two back lanes. On the west side, walk through the Rialto, follow Service Alley south, then return through East End Auto. The Night Owl Diner cuts across the middle. On the east side, head through the garage, circle the utility yard and return via Pharmacy Walk. The Laurel Hotel lobby gives you another way back to the street.
 
 Press M or tap the folded map to pause and see your position. In Field Test, selecting a numbered destination clears the practice targets, restores the projector and puts you at that location. In Survival you travel on foot. Both modes use the same map.
+
+## Rialto Theatre
+
+Choose **Field Test → Block map → 3 Rialto Theatre** to face the marquee from Mercer Street. Enter under the lightbox. The passage still runs straight to Service Alley. Turn right opposite the poster wall and climb the center flight. Both side flights turn back and meet at the second-floor snack bar. Take the stairs opposite the counter up to the third floor and turn back toward the locked auditorium doors.
+
+Infected can follow you up and down. The concession stand is scenery. The auditorium interior is reserved for a later build.
 
 ## Service Alley and B1
 
@@ -127,6 +133,7 @@ Use `npm run build -- --site` from the game folder to also emit a static site in
 | src/auto.ts | East End workbench, shop equipment and raised car |
 | src/district.ts and src/cars.ts | Side streets, passageways, interiors, and vehicle panels |
 | src/art.ts | Geometry batching, textures, lighting and surface shaders |
+| src/rialto.ts and src/theatreArt.ts | Stair layout, pursuit, marquee, concessions and auditorium doors |
 | src/city.ts | Facades, trucks, signs, utility poles, street details |
 | src/scene.ts | Camera, WebGL, quality presets and reflections |
 | src/figures.ts | Articulated infected, shadows, projector model and animation |
@@ -142,6 +149,6 @@ Use `npm run build -- --site` from the game folder to also emit a static site in
 
 ## Checkpoint scope
 
-One connected city block with nine landmarks, one fictional arc projector, three visual variations of a common infected and synthesized effects with an optional jukebox track. The art, lettering, effects and models are authored in code. Three.js is bundled under its MIT license. Colliders are simplified boxes and character hit volumes. Navigation uses a shared grid. The two upper rooms and all exterior fire escapes are open. Building rooftops, other upper rooms and power equipment remain scenery. Fire is decorative.
+One connected city block with nine landmarks, one fictional arc projector, three visual variations of a common infected and synthesized effects with an optional jukebox track. The art, lettering, effects and models are authored in code. Three.js is bundled under its MIT license. Colliders are simplified boxes and character hit volumes. Navigation uses a shared grid. The Rialto foyers, two upper rooms and all exterior fire escapes are open. Building rooftops, other upper rooms and power equipment remain scenery. Fire is decorative.
 
-This release keeps the original three waves and one fictional arc projector. More weapons and the full art review remain future work. Earlier builds are preserved at /v0028.html, /v0027.html, /v0026.html, /v0025.html, /v0024.html, /v0023.html, /v0022.html, /v0021.html, /v002.html and /v0011.html.
+This release keeps the original three waves and one fictional arc projector. More weapons and the full art review remain future work. Earlier builds are preserved at /v0029.html, /v0028.html, /v0027.html, /v0026.html, /v0025.html, /v0024.html, /v0023.html, /v0022.html, /v0021.html, /v002.html and /v0011.html.

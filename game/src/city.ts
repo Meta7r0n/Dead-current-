@@ -1,3 +1,4 @@
+import { buildRialto } from './theatreArt.ts'
 import { buildEscapes, serviceItems, dispatchRoom, utilityDetails } from './access.ts'
 import { DECK, EDGE, FACE } from './upper.ts'
 import { saloon } from './cars.ts'
@@ -204,6 +205,10 @@ export async function city(
     workshop: boolean,
   ) {
     const top = levels * 3.28 + 4.6
+    if (type === 'theater') {
+      b.b(0, (top + 11.18) / 2, -4.08, w, top - 11.18, 8.16, color, BRICK)
+      return
+    }
     const tone = type === 'hotel' ? 0x94816d : 0x6d6a65
     const bottom = opening ? 3.45 : 0
     const pharmacy = room && type === 'pharm'
@@ -576,6 +581,7 @@ export async function city(
   }
   await phase('Opening the side streets', 68)
   buildDistrict(world, material, uv, glow)
+  buildRialto(world, material, glow)
   return {
     glows,
     floor,
