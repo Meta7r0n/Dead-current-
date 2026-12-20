@@ -3,6 +3,7 @@ import { Freight } from './freight.ts'
 import {
   lift,
   gates,
+  sluices,
   hatch,
   hatchLane,
   onHatchSteps,
@@ -165,6 +166,7 @@ const walkable = coords.map((p, i) =>
     : onLowerPlan(p, 0.31) && !lowerBlocks.some((b) => nearBlock(p.x, p.z, 0.31, b)),
 )
 const hatchCells = coords.map((p, i) => i >= surfaceN && onHatchSteps(p) && p.x === hatch.lip + 0.5)
+const sewerCells = coords.map((p, i) => i >= surfaceN && sluices.some((g) => nearBlock(p.x, p.z, 0.27, g)))
 const gated = coords.map((p, i) => i >= surfaceN && gates.some((g) => nearBlock(p.x, p.z, 0.27, g)))
 const links = new Int16Array(N * 4).fill(-1)
 function link(i: number, k: number) {
@@ -186,7 +188,7 @@ for (let i = 0; i < N; i++)
       }
     }
   }
-// Join only the alley lip. The two locked service doors have no edges.
+// Join the alley lip. Underground doors are filtered when building the flow field.
 for (let z = hatch.z - 1; z <= hatch.z + 1; z += 0.5) {
   const i = (z - streetGrid.z) * 2 * W + (hatch.lip - streetGrid.x) * 2
   const j = surfaceN + (z - lowerGrid.z) * 2 * lowerW + (hatch.lip + 0.5 - lowerGrid.x) * 2
@@ -235,6 +237,7 @@ export class Flow {
   next = new Int16Array(N)
   queue = new Int16Array(N)
   cost = new Int16Array(N)
+  sewerOpen = false
   hatchOpen = false
   linked = false
   from = -1
@@ -260,7 +263,13 @@ export class Flow {
       for (let k = i * 4; k < i * 4 + 4; k++) {
         const j = links[k]
         if (j === -1) break
-        if (this.next[j] !== -1 || (!this.hatchOpen && hatchCells[j]) || (!this.linked && gated[j])) continue
+        if (
+          this.next[j] !== -1 ||
+          (!this.sewerOpen && sewerCells[j]) ||
+          (!this.hatchOpen && hatchCells[j]) ||
+          (!this.linked && gated[j])
+        )
+          continue
         this.next[j] = i
         this.cost[j] = this.cost[i] + 1
         this.queue[end++] = j
@@ -274,7 +283,7 @@ export class Flow {
   target(a: Point, b: Point) {
     // Until the service release is pulled, gather at the landing on this
     // side of the shaft instead of trying to cross the solid deck.
-    if (!this.linked && inStorage(a) !== inStorage(b))
+    if (!this.linked && !this.sewerOpen && inStorage(a) !== inStorage(b))
       b = { x: -26.8, z: 16, ...(inStorage(a) ? { y: P2 } : {}) }
 
     if (clear(a, b, 0.27)) return b
@@ -327,7 +336,7 @@ export class Game {
   freight = new Freight()
   useFreight() {
     if (this.state !== 'running' || !this.freight.use(this.p)) return false
-    this.effect(this.freight.busy ? 'motor' : 'unlock')
+    this.effect(this.freight.busy || this.freight.ladder ? 'motor' : 'unlock')
     return true
   }
   task: 'search' | 'carrying' | 'open' = 'search'
@@ -458,10 +467,14 @@ export class Game {
   spawn() {
     const p = this.p
     const candidates: (Point & { y?: number })[] =
-      below(p) && !inCellar(p) ? [...portals, ...lowerSpawns, ...storeSpawns] : portals
+      below(p) && (!inCellar(p) || this.freight.sewerOpen)
+        ? [...portals, ...lowerSpawns, ...storeSpawns]
+        : portals
     if (this.freight.riding) return false
     const spots = candidates
-      .filter((o) => this.wave !== 1 || Math.abs(p.x) > 9.8 || Math.abs(o.x) < 10)
+      // The opening wave's street restriction must not exclude the only
+      // reachable B1 spawns when the player is directly under Mercer.
+      .filter((o) => this.wave !== 1 || below(p) || Math.abs(p.x) > 9.8 || Math.abs(o.x) < 10)
       .filter(
         (o) =>
           Math.hypot(o.x - p.x, o.z - p.z) > (inStorage(p) && !this.freight.linked ? 6.5 : 10) &&
@@ -532,6 +545,8 @@ export class Game {
   }
   relocate(zone: number) {
     if (this.mode !== 'field' || !Number.isInteger(zone) || !places[zone]) return false
+    this.freight.ladder = undefined
+    this.freight.cover = 0
     this.freight.riding = false
     this.holdRail = 0
     this.notice = 0
@@ -830,8 +845,21 @@ export class Game {
     for (const k of ['cool', 'hurt', 'inv', 'hit', 'flash', 'impact'] as const) p[k] = Math.max(0, p[k] - dt)
     p.kick *= Math.exp(-dt * 19)
     p.land *= Math.exp(-15 * dt)
+    const climb = this.freight.ladder
+    if (
+      climb &&
+      climb.time > 0.5 &&
+      climb.time < 2.15 &&
+      Math.floor(climb.time * 4) !== Math.floor((climb.time + dt) * 4)
+    )
+      this.effect('rung')
     if (this.freight.step(dt, p)) this.effect('key')
-    if (this.freight.linked !== this.flow.linked || this.freight.hatchOpen !== this.flow.hatchOpen) {
+    if (
+      this.freight.sewerOpen !== this.flow.sewerOpen ||
+      this.freight.linked !== this.flow.linked ||
+      this.freight.hatchOpen !== this.flow.hatchOpen
+    ) {
+      this.flow.sewerOpen = this.freight.sewerOpen
       this.flow.hatchOpen = this.freight.hatchOpen
       this.flow.linked = this.freight.linked
       this.flow.from = -1
@@ -839,7 +867,7 @@ export class Game {
     }
     if (!this.freight.riding) this.traverse(input, dt)
     this.checkKey(dt)
-    this.actions(input, dt)
+    if (!this.freight.ladder) this.actions(input, dt)
     p.aim += ((input.aim && !p.reload && !p.swing && !p.climb ? 1 : 0) - p.aim) * dt * 15
     if (this.delay > 0) {
       this.delay = Math.max(0, this.delay - dt)
@@ -884,7 +912,12 @@ export class Game {
       }
       const d = Math.hypot(m.x - p.x, m.z - p.z)
       const level = Math.max(p.y, m.y)
-      const withinHeight = !this.freight.riding && Math.abs(m.y - p.y) < 1.09
+      const withinHeight =
+        !this.freight.riding &&
+        Math.abs(m.y - p.y) < 1.09 &&
+        (this.freight.sewerOpen ||
+          !below(m) ||
+          !sluices.some((b) => boxDistance(m, m.y + 1, p.x - m.x, 0, p.z - m.z, b) < 1))
       // When a player takes the high ground, pursue to the rim, visibly climb, then attack.
       const insideTheater = region(m)
       const headingIn = region(p) && !insideTheater

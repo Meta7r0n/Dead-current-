@@ -2,6 +2,8 @@ import { region, theaterFloor, theaterMove, theaterSolids } from './rialto.ts'
 import type { Freight } from './freight.ts'
 import {
   equipment,
+  machinery,
+  sluices,
   cellarProps,
   hatch,
   hatchLane,
@@ -123,7 +125,7 @@ export const surfaces: Surface[] = blocks.flatMap((host: Host) => {
   return [{ ...host, host, label: names[kind] ?? '' }]
 })
 export const undergroundSurfaces: Surface[] = [
-  ...[...lowerWalls, ...equipment, ...cellarProps, ...posts, ...cases].map((host) => ({
+  ...[...lowerWalls, ...machinery, ...equipment, ...cellarProps, ...posts, ...cases].map((host) => ({
     ...host,
     host,
     h: host.kind === 'wall' ? host.h : P2 + host.h,
@@ -246,6 +248,7 @@ export function move(p: Body, dx: number, dz: number, r: number, freight?: Freig
   if (below(p)) {
     const old = baseLevel(p)
     p.x = Math.max(lift.front + r, p.x + dx)
+    if (!freight?.hatchOpen && hatchLane(p.z) && p.x < hatch.bottom && p.x > hatch.lip) p.x = hatch.bottom
     if (!freight?.linked)
       for (const b of gates)
         if (nearBlock(p.x, p.z, r - EPS, b)) p.x = b.x + Math.sign(p.x - b.x) * (b.w / 2 + r)
@@ -260,6 +263,9 @@ export function move(p: Body, dx: number, dz: number, r: number, freight?: Freig
     p.z += dz
     for (const b of undergroundSurfaces)
       if (solid(b, p.y) && nearBlock(p.x, p.z, r - EPS, b)) p.z = b.z + Math.sign(p.z - b.z) * (b.d / 2 + r)
+    if (!freight?.sewerOpen)
+      for (const b of sluices)
+        if (nearBlock(p.x, p.z, r - EPS, b)) p.z = b.z + Math.sign(p.z - b.z) * (b.d / 2 + r)
     if (!freight?.linked)
       for (const b of gates)
         if (nearBlock(p.x, p.z, r - EPS, b)) p.z = b.z + Math.sign(p.z - b.z) * (b.d / 2 + r)

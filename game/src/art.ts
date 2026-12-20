@@ -502,6 +502,15 @@ void main(){
         light+=lamp(vec3(-15.6,-1.24,-8.06),6.65,vec3(2.16,1.44,.86),n,v,shine);
         light+=lamp(vec3(-12.5,-2.27,-5.98),3.2,vec3(1.78,1.27,.76),n,v,shine);
         light+=lamp(vec3(-20.,.36,-16.),5.32,vec3(1.88,1.11,.54),n,v,shine);
+      }else if(P.z<8.93 && P.x< -4.71 && P.z> -4.4){
+        light=vec3(.17,.218,.245)*(.93+.27*n.y);
+        light+=lamp(vec3(-20.12,-1.72,6.7),5.35,vec3(1.84,1.22,.62),n,v,shine);
+        light+=lamp(vec3(-18.,-1.65,-2.7),5.1,vec3(1.95,.96,.46),n,v,shine);
+        light+=lamp(vec3(-20.8,-3.36,.82),4.4,vec3(2.5,.53,.13)*(.93+.07*sin(t*15.)),n,v,shine);
+        light+=lamp(vec3(-20.9,-1.45,3.35),5.3,vec3(1.32,1.1,.77),n,v,shine);
+        light+=lamp(vec3(-16.04,-1.39,2.29),5.8,vec3(.73,1.8,1.79),n,v,shine);
+        light+=lamp(vec3(-11.78,-1.73,2.2),4.85,vec3(.46,1.47,1.51),n,v,shine);
+        light+=lamp(vec3(-6.85,-1.95,2.2),4.72,vec3(2.,1.19,.48),n,v,shine);
       }else if(P.x< -27.46){
          light+=lamp(vec3(-29.4,cameraPosition.y+.96,16.),5.,vec3(1.7,1.64,1.29),n,v,shine);
       }else if(P.x< -9.96){
@@ -522,6 +531,13 @@ void main(){
   float spec=pow(max(dot(reflect(-moon,n),v),0.),14.);
   outColor+=vec3(.48,.64,.82)*((.21*spec+.128*rim)*shine+window*(.5+n.y*.3));
   if(type==7.||type==8.)outColor+=vec3(.18,.2,.215)*rim+col*(.12+max(0.,n.x)*.39)*vec3(1.,.66,.4);
+  if(type==10.){
+    vec2 stream=vec2(P.x+t*.47,P.z);
+    float ripple=ns(stream*vec2(.77,3.6)+.16*ns(P.xz*1.7-vec2(t*.23,0.)));
+    float glint=smoothstep(.54,.72,ripple);
+    outColor=vec3(.058,.14,.14)+light*vec3(.11,.29,.27)*(.34+glint)+vec3(.19,.34,.36)*glint;
+  }
+  if(type==11.)outColor=col*(.77+.21*sin(t*14.+P.x*28.)+.13*sin(t*28.+P.x*4.));
   if(type==5.)outColor=col;
   if(type==6.)outColor=col*(.89+grain*.23);
   if(type==4.){

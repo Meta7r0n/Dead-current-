@@ -1360,3 +1360,33 @@ body:has(#boot:not([hidden])) :is(#overlay, #tools, #hud) {
 #freight svg{color:#ffc36c}
 #drills{flex-wrap:wrap}
 #liftTest{color:#ffd080}
+
+#drills #sewerTest{color:#8bf4d3}
+@media(max-height:510px) and (orientation:landscape){
+ #drills{gap:3px}
+ #drills button{font-size:10px;padding:3px 2px}
+ #drills #practice svg{display:none}
+}
+
+/* Floor selection is independent of Field Test travel. */
+#floors{display:flex;gap:3px}
+#floors button{font:bold 13px var(--mono);text-transform:uppercase;padding:0 10px;min-height:34px;color:#baccce;border:1px solid #405056;background:#10181c}
+#floors button[aria-pressed=true]{background:#ffba7d;border-color:#ffba7d;color:#171c21}
+#floors button:hover{border-color:#ffba7d}
+#mapBody{align-self:center}
+@media(max-width:740px){
+ #mapHeader h3 span{display:none}
+ #mapHeader{gap:4px}
+ #floors button{padding:0 6px;font-size:12px}
+}
+@media(max-width:545px),(max-aspect-ratio:1/1){
+ #mapHeader{flex-wrap:wrap}
+ #floors{order:3;width:100%;margin-top:4px}
+ #floors button{flex:1}
+ #mapHeader h3 span{display:inline}
+}
+@media(max-height:400px) and (orientation:landscape){
+ #mapHeader h3{font-size:15px}
+ #floors button{min-height:30px}
+ #mapHeader h3 span{display:none}
+}

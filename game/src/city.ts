@@ -1,3 +1,4 @@
+import { shaft } from './lower.ts'
 import { buildCellar } from './cellar.ts'
 import { buildRialto } from './theatreArt.ts'
 import { buildEscapes, serviceItems, dispatchRoom, utilityDetails } from './access.ts'
@@ -125,7 +126,15 @@ export async function city(
     b = new Batch()
   }
   const road = new Batch()
-  road.b(0, -0.031, -4, 27, 0.06, 85, 0x454850, ROAD)
+  // Four asphalt slabs surround the cast-iron manhole ring.
+  const { x: mx, z: mz, r: mr } = shaft
+  for (const [l, r, n, s] of [
+    [-13.5, 13.5, -46.5, mz - mr],
+    [-13.5, 13.5, mz + mr, 38.5],
+    [-13.5, mx - mr, mz - mr, mz + mr],
+    [mx + mr, 13.5, mz - mr, mz + mr],
+  ])
+    road.b((l + r) / 2, -0.031, (n + s) / 2, r - l, 0.06, s - n, 0x454850, ROAD)
   const floor = road.mesh(material)
   world.add(floor)
   function cable(a: Vec, c: Vec, slack: number, width: number) {
@@ -152,8 +161,9 @@ export async function city(
       }
     }
     for (let i = 0; i < 270; i++) {
-      const x = (rng() ** 0.42 * 8.5 + 1) * sign,
+      const raw = (rng() ** 0.42 * 8.5 + 1) * sign,
         z = rng() * 54 - 31,
+        x = Math.hypot(raw - mx, z - mz) < 0.98 ? raw + 1.98 : raw,
         y = Math.abs(x) > 6.41 ? 0.164 : 0.018
       if (i % 4 === 0)
         b.b(

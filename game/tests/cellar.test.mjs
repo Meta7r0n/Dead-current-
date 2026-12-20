@@ -37,7 +37,7 @@ test('Rialto cellar stairs work both ways with no jump or teleport', () => {
   assert.match(g.freight.hint(g.p), /Locked/)
   tick(g, 0.75, { forward: 1 })
   assert.ok(g.p.z < -4.8)
-  assert.ok(!g.useFreight())
+  assert.equal(g.freight.action(g.p), 'Unlock sewer')
   walk(g, -17.6, -13)
   walk(g, -14, -13)
   walk(g, -14, -16)
@@ -46,7 +46,7 @@ test('Rialto cellar stairs work both ways with no jump or teleport', () => {
   assert.equal(g.p.y, 0)
   assert.ok(!new Game().freight.hatchOpen)
 })
-test('the two future service doors remain sealed even with the garage tunnel open', () => {
+test('garage controls do not release either sewer door', () => {
   const g = enter()
   const [a, b] = lockedLinks
   assert.ok(g.flow.distance({ x: a.x, z: a.z - 1, y: P2 }, { x: b.x, z: b.z + 1, y: P2 }) < 0)
@@ -56,7 +56,7 @@ test('the two future service doors remain sealed even with the garage tunnel ope
   for (const d of lockedLinks) {
     Object.assign(g.p, { x: d.x, z: d.z + d.dir, y: P2, yaw: d.dir === 1 ? 0 : Math.PI })
     assert.match(g.freight.hint(g.p), /Locked/)
-    assert.ok(!g.useFreight())
+    assert.equal(g.freight.action(g.p), 'Unlock sewer')
     tick(g, 0.8, { forward: 1 })
     assert.ok((g.p.z - d.z) * d.dir > 0.3)
   }

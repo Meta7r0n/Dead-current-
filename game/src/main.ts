@@ -4,7 +4,7 @@ import { atJukebox, Jukebox } from './jukebox.ts'
 import { routeName, roomAt, DECK } from './upper.ts'
 import { boot, phase, compact, lowBoot, touchDevice } from './startup.ts'
 import { areaAt, places, ground } from './block.ts'
-import { drawPlan } from './plan.ts'
+import { drawPlan, planLevel, planTitles } from './plan.ts'
 import { logo } from './logo.ts'
 import { Game, STEP, RECHARGE, GOAL, clamp } from './sim.ts'
 import { Horde, Projector } from './figures.ts'
@@ -287,10 +287,29 @@ async function launch() {
     const canvas = $<HTMLCanvasElement>('#floorPlan')
     const player = screen === 'home' ? places[0] : game.p
     const task = screen === 'home' ? 'search' : game.task
-    drawPlan(canvas, player, current, travel, task, screen !== 'home' && game.freight.linked)
-    el('routeCaption').hidden = task === 'search' || below(player)
+    const floorButtons = Array.from(document.querySelectorAll<HTMLButtonElement>('#floors button'))
+    function showLevel(level: number) {
+      for (const [i, button] of floorButtons.entries())
+        button.setAttribute('aria-pressed', String(level === i))
+      canvas.setAttribute('aria-label', planTitles[level])
+      drawPlan(
+        canvas,
+        player,
+        current,
+        travel,
+        task,
+        screen !== 'home' && game.freight.linked,
+        screen !== 'home' && game.freight.sewerOpen,
+        level,
+      )
+      el('routeCaption').hidden = task === 'search' || level !== 1
+      canvas.style.cursor = travel && level <= 1 ? 'pointer' : 'default'
+    }
+    floorButtons.forEach((button, i) => {
+      button.onclick = () => showLevel(i)
+    })
+    showLevel(planLevel(player))
     $('#routeCaption b').textContent = task === 'open' ? 'Truck 04 open' : 'Truck 04 · rear'
-    canvas.style.cursor = field ? 'pointer' : 'default'
     const menu = el('destinations')
     menu.replaceChildren()
     places.forEach(({ name, color }, i) => {
@@ -308,6 +327,13 @@ async function launch() {
     })
     str('where', screen === 'home' ? 'Start on Mercer Street' : (routeName(game.p) ?? places[current].name))
     el('drills').hidden = !field
+    el('sewerTest').onclick = () => {
+      if (!field || !game.relocate(4)) return
+      Object.assign(game.p, { x: -20.12, z: 10.97, y: -4.6, yaw: 0, pitch: 0.12 })
+      fromPlay = true
+      tracer.ttl = 0
+      closeMap()
+    }
     el('cellarTest').onclick = () => {
       if (!field || !game.relocate(3)) return
       Object.assign(game.p, { x: -24.55, z: -16, yaw: Math.PI / 2, pitch: -0.315 })
@@ -488,19 +514,29 @@ async function launch() {
     }
     const use = g.freight.action(p)
     gateButton.hidden = !use
+    if (use === 'Unlock sewer') cue.hidden = true
     if (use) {
+      const sym = use.startsWith('Climb') ? '#ladder' : use === 'Unlock sewer' ? '#lockGate' : '#liftGate'
+      const icon = gateButton.querySelector('use')!
+      if (icon.getAttribute('href') !== sym) icon.setAttribute('href', sym)
       str('freightAction', use)
       str(
         'freightLabel',
-        use === 'Open hatch'
-          ? 'Rialto  ·  Receiving'
-          : use === 'Unlock tunnel'
-            ? 'B1  ⇄  P2  ·  Both gates'
-            : use === 'Unlock shutter'
-              ? 'Freight 01  ·  Manual release'
-              : use.startsWith('Ride')
-                ? 'Walk out to ' + (below(p) ? 'B1' : 'Service Alley')
-                : 'Freight 01  ·  ' + (below(p) ? 'B1' : 'Service Alley'),
+        use === 'Unlock sewer'
+          ? 'Pump room  ·  Both doors'
+          : use === 'Climb up'
+            ? 'Mercer Street'
+            : use === 'Climb down'
+              ? 'Sewer  ·  Pump room'
+              : use === 'Open hatch'
+                ? 'Rialto  ·  Receiving'
+                : use === 'Unlock tunnel'
+                  ? 'B1  ⇄  P2  ·  Both gates'
+                  : use === 'Unlock shutter'
+                    ? 'Freight 01  ·  Manual release'
+                    : use.startsWith('Ride')
+                      ? 'Walk out to ' + (below(p) ? 'B1' : 'Service Alley')
+                      : 'Freight 01  ·  ' + (below(p) ? 'B1' : 'Service Alley'),
       )
     }
     const near = atJukebox(p)
@@ -556,7 +592,10 @@ async function launch() {
     const m = scene.material.uniforms,
       ratio = scene.w / scene.h
     scene.street.syncItems(screen === 'home' ? demo : game)
-    scene.street.syncCellar(screen === 'home' ? demo.freight : game.freight)
+    scene.street.syncCellar(
+      screen === 'home' ? demo.freight : game.freight,
+      screen === 'home' ? 0 : game.time,
+    )
     scene.street.syncFreight(screen === 'home' ? demo.freight : game.freight)
     scene.street.syncRecord(music.playing, music.time, music.pulse())
     if (screen === 'home') {
@@ -584,7 +623,11 @@ async function launch() {
       const fov = (ratio < 1 ? 77 : 65) - p.aim * 20
       scene.view(
         p.x,
-        p.y + p.eye + ground(p.x, p.y) + Math.sin(2 * p.bob) * 0.021 * bob - (prefs.bob ? p.land * 0.052 : 0),
+        p.y +
+          p.eye +
+          (g.freight.ladder ? (-0.15 * p.y) / 4.6 : ground(p.x, p.y)) +
+          Math.sin(2 * p.bob) * 0.021 * bob -
+          (prefs.bob ? p.land * 0.052 : 0),
         p.z,
         p.yaw,
         p.pitch,
@@ -600,8 +643,11 @@ async function launch() {
       }
       g.effects.length = 0
       scene.draw(g.time, prefs.rain)
-      gun.draw(scene.renderer, g, ratio)
-      if (active()) hud()
+      if (!g.freight.ladder) gun.draw(scene.renderer, g, ratio)
+      if (active()) {
+        sound.machinery(g)
+        hud()
+      }
     }
   }
   function frame(now: number) {

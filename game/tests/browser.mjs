@@ -44,7 +44,7 @@ try {
       setInterval(() => console.log(document.body?.innerText.slice(-320)), 3000)
     })
   }
-  await page.goto(new URL('../dist/Dead-Current-v0.02.11.html', import.meta.url).href)
+  await page.goto(new URL('../dist/Dead-Current-v0.02.13.html', import.meta.url).href)
   assert.deepEqual(errors, [])
   await page.locator('#boot').waitFor({ state: 'hidden' })
   await click('#home [data-panel=options]')

@@ -14,9 +14,12 @@ export const ramp = {
 }
 export const deck = { west: 10, east: 26.9, north: -23.5, south: 10.5 }
 type Location = Point & { y?: number }
-// The delivery stair comes down from Service Alley, entirely separate from B1.
+// The delivery stair comes down from Service Alley, west of the new mechanical plant.
 export const hatch = { lip: -22.5, wall: -18.5, bottom: -16.25, z: -16, half: 1.2, count: 25 }
 export const cellar = { west: -20, east: -9.75, north: -19.5, south: -4.5 }
+// The end wall of the east spur stays west of the older P2 route (-4.7).
+export const shaft = { x: -5.6, z: 2.25, r: 0.615 }
+export const inPlant = (p: Location) => below(p) && p.z > cellar.south && p.z < 9 && p.x < -4.79
 export const lockedLinks = [
   { x: -18, z: cellar.south, dir: -1, label: 'Block utilities' },
   { x: -20.12, z: 9, dir: 1, label: 'Rialto storage' },
@@ -64,13 +67,19 @@ export const undergroundName = (p: Location) =>
         : 'Rialto · Storage cellar'
       : !below(p)
         ? undefined
-        : p.x < -10
-          ? 'B1 · Block utilities'
-          : p.x < 10
-            ? 'Service tunnel'
-            : p.x >= ramp.edge
-              ? 'P2 · Access ramp'
-              : 'P2 · Lower garage'
+        : inPlant(p)
+          ? p.x > -14
+            ? 'Mercer · Sewer'
+            : p.z > 4.9 || p.z < -1
+              ? 'B1 · Maintenance hall'
+              : 'B1 · Pump room'
+          : p.x < -10
+            ? 'B1 · Block utilities'
+            : p.x < 10
+              ? 'Service tunnel'
+              : p.x >= ramp.edge
+                ? 'P2 · Access ramp'
+                : 'P2 · Lower garage'
 export const lockedDoor = (p: Location) =>
   below(p) && p.x >= 10 && p.x < 12.18 && Math.abs(p.z - ramp.end) < 1.32
 export const stalls = [0, 1].flatMap((side) =>
@@ -119,7 +128,13 @@ export const equipment = [
   [-15.15, 18.07, 1.62, 1.42, 1.48, 'crate'],
   [-12.55, 12.68, 1.45, 1.44, 0.99, 'crate'],
 ].map(([x, z, w, d, h, kind]) => ({ x: +x, z: +z, w: +w, d: +d, h: +h, kind: String(kind) }))
-export const obstructions = [...posts, ...cases, ...parked, ...equipment, ...cellarProps]
+export const machinery = [
+  { x: -22.95, z: 1.92, w: 2.06, d: 5.56, h: 3.45, kind: 'boilers' },
+  { x: -20.78, z: -0.22, w: 2.05, d: 1.51, h: 3.35, kind: 'furnace' },
+  { x: -16.16, z: 4.19, w: 3.36, d: 1.37, h: 2.4, kind: 'pumps' },
+  { x: -15.17, z: -0.48, w: 2.12, d: 0.91, h: 2.65, kind: 'controls' },
+]
+export const obstructions = [...posts, ...cases, ...parked, ...equipment, ...cellarProps, ...machinery]
 function wall(x1: number, x2: number, z1: number, z2: number, bottom = P2, h = -0.25) {
   return { x: (x1 + x2) / 2, z: (z1 + z2) / 2, w: x2 - x1, d: z2 - z1, h, bottom, kind: 'wall' }
 }
@@ -175,7 +190,8 @@ export const serviceFloors = [
 export const serviceWalls = [
   wall(-27.7, -27.5, 8.8, 14.4),
   wall(-27.7, -27.5, 17.6, 23.2),
-  wall(-27.5, -10, 8.8, 9),
+  wall(-27.5, -21.12, 8.8, 9),
+  wall(-19.12, -10, 8.8, 9),
   wall(-27.5, -10, 23, 23.2),
   wall(-10, -9.8, 8.8, 14.5),
   wall(-10, -9.8, 17.5, 23.2),
@@ -191,7 +207,8 @@ const { west: W, east: E, north: N, south: S } = cellar
 const { lip, wall: threshold, bottom, z, half: radius } = hatch
 export const cellarWalls = [
   wall(W - 0.18, E + 0.18, N - 0.18, N),
-  wall(W - 0.18, E + 0.18, S, S + 0.18),
+  wall(W - 0.18, -19, S, S + 0.18),
+  wall(-17, E + 0.18, S, S + 0.18),
   wall(E, E + 0.18, N, S),
   wall(W - 0.18, W, N, z - radius),
   wall(W - 0.18, W, z + radius, S),
@@ -204,7 +221,38 @@ export const cellarSlabs = [
   wall(threshold, E, z - radius, z + radius, -0.37, -0.16),
   wall(W, E, N, S, P2 - 0.21, P2),
 ]
-export const lowerWalls = [...retaining, ...passage, ...serviceWalls, ...cellarWalls]
+export const sluices = lockedLinks.map((d) => wall(d.x - 1, d.x + 1, d.z - 0.13, d.z + 0.13, P2, P2 + 2.7))
+export const plantFloors = [
+  wall(-21.72, -18.52, 4.9, 9),
+  wall(-24, -14, -1, 4.9),
+  wall(-19.6, -16.4, S, -1),
+  wall(-14, -4.85, 0.6, 3.9),
+]
+const { x: mx, z: mz, r: mr } = shaft
+export const plantCeiling = [
+  ...plantFloors.slice(0, 3),
+  wall(-14, mx - mr, 0.6, 3.9),
+  wall(mx + mr, -4.85, 0.6, 3.9),
+  wall(mx - mr, mx + mr, 0.6, mz - mr),
+  wall(mx - mr, mx + mr, mz + mr, 3.9),
+].map((v) => ({ ...v, h: -0.16, bottom: -0.56 }))
+export const plantWalls = [
+  wall(-21.92, -21.72, 4.9, 8.8),
+  wall(-18.52, -18.32, 4.9, 8.8),
+  wall(-24.2, -21.72, 4.9, 5.1),
+  wall(-18.52, -13.8, 4.9, 5.1),
+  wall(-24.2, -24, -1, 4.9),
+  wall(-24.2, -19.6, -1.2, -1),
+  wall(-16.4, -13.8, -1.2, -1),
+  wall(-19.8, -19.6, S + 0.18, -1),
+  wall(-16.4, -16.2, S + 0.18, -1),
+  wall(-14, -13.8, -1, 0.6),
+  wall(-14, -13.8, 3.9, 4.9),
+  wall(-14, -4.85, 0.4, 0.6),
+  wall(-14, -4.85, 3.9, 4.1),
+  wall(-4.85, -4.72, 0.4, 4.1),
+]
+export const lowerWalls = [...retaining, ...passage, ...serviceWalls, ...cellarWalls, ...plantWalls]
 export const landingDoors = [0, P2].map((y) => wall(-27.6, -27.45, 14.4, 17.6, y, y + 3))
 export const cabBack = wall(-31.5, -31.3, 14.2, 17.8, P2, 3.1)
 export function onLowerPlan(p: Point, margin = 0) {
@@ -213,6 +261,9 @@ export function onLowerPlan(p: Point, margin = 0) {
   if (p.x < deck.west)
     return (
       (p.x >= lift.back && p.x < lift.front && inLiftLane(p.z)) ||
+      plantFloors.some(
+        (b) => Math.abs(p.x - b.x) <= b.w / 2 + 1e-6 && Math.abs(p.z - b.z) <= b.d / 2 + 1e-6,
+      ) ||
       serviceFloors.some((b) => Math.abs(p.x - b.x) <= b.w / 2 && Math.abs(p.z - b.z) <= b.d / 2)
     )
   if (!insideBend(p, margin)) return false
@@ -248,6 +299,9 @@ const bendShots = bends.flatMap(({ z, sign, y }) =>
 )
 export const deckShots = [
   ...bendShots,
+  ...plantCeiling,
+  ...plantFloors.map((b) => ({ ...b, bottom: P2 - 0.22, h: P2 })),
+  ...sluices.map((b) => ({ ...b, bottom: b.h, h: -0.16 })),
   ...cellarSlabs,
   ...hatchSteps,
   wall(lip - 0.15, lip, z - radius, z + radius, P2, 0),

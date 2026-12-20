@@ -1,6 +1,7 @@
+import { buildPlant } from './plant.ts'
 import * as T from 'three'
 import { Batch, canvas, STONE, BRICK, LIT, GLASS } from './art.ts'
-import { P2, hatch, hatchSteps, cellarWalls, cellarSlabs, cellarProps, lockedLinks } from './lower.ts'
+import { P2, hatch, hatchSteps, cellarWalls, cellarSlabs, cellarProps } from './lower.ts'
 import { random } from './sim.ts'
 import type { Freight } from './freight.ts'
 
@@ -20,14 +21,14 @@ type Glow = (x: number, y: number, z: number, size: number, color: number, stren
 
 // One sign sheet for the receiving hatch, both locked doors and the inventory.
 function labels(m: T.ShaderMaterial) {
-  const c = canvas(1024, 1280),
+  const c = canvas(1024, 2048),
     uv: Record<string, number[]> = {}
   const rows = [
     ['rialto', 'R I A L T O', '#722430'],
     ['stock', '↓   CELLAR   •   RECEIVING', '#183f40'],
     ['door0', 'B1    BLOCK  UTILITIES', '#1e3b45'],
     ['door1', 'RIALTO    STORAGE', '#782432'],
-    ['lock', 'L O C K E D', '#8d241c'],
+    ['access', 'SEWER   /   M – 04', '#185953'],
     ['out', '↑   SERVICE  ALLEY', '#1b554a'],
     ['kernels', 'POPCORN   •   KERNELS', '#6a321c'],
     ['syrup', 'FOUNTAIN   SYRUP', '#103e4a'],
@@ -42,6 +43,18 @@ function labels(m: T.ShaderMaterial) {
     ['fruit', 'FRUIT  DROPS', '#bf4c1b'],
     ['feature', '01   •   BLACKOUT', '#171d25'],
     ['train', '02   •   LAST TRAIN', '#183343'],
+    ['pump', 'PUMP  STATION    04', '#154947'],
+    ['street', 'MERCER  ST.    ↑', '#175c47'],
+    ['theatre', '↑    RIALTO', '#842836'],
+    ['freight', '↑    B1   /   FREIGHT', '#94491b'],
+    ['heat', 'STEAM   •   150 PSI', '#843e20'],
+    ['motor', 'P – 01   /   DUTY', '#185468'],
+    ['panel', 'MCC – 04', '#914520'],
+    ['left', '←    MERCER  ST.', '#185c47'],
+    ['way', 'MERCER  ST.    →', '#185c47'],
+    ['return', 'PUMP ROOM', '#185953'],
+    ['no1', 'B – 01', '#842836'],
+    ['no2', 'B – 02', '#842836'],
     ['optics', 'CAMERAS   /   OPTICS', '#173e42'],
   ]
   rows.forEach(([k, s, bg], i) => {
@@ -56,7 +69,7 @@ function labels(m: T.ShaderMaterial) {
     c.textAlign = 'center'
     c.textBaseline = 'middle'
     c.fillText(s, x + 256, y + 69, 456)
-    uv[k] = [(x + 2) / 1024, 1 - (y + 126) / 1280, 508 / 1024, 124 / 1280]
+    uv[k] = [(x + 2) / 1024, 1 - (y + 126) / 2048, 508 / 1024, 124 / 2048]
   })
   const atlas = new T.CanvasTexture(c.canvas)
   atlas.anisotropy = 4
@@ -162,39 +175,7 @@ export function buildCellar(world: T.Scene, m: T.ShaderMaterial, glow: Glow) {
       b.b(q.x, q.h + 0.49, z - s * 0.096, 0.103, 0.079, 0.039, bulb, LIT)
     }
   }
-  // Two distinct, permanently blocked fire doors. Each one has a solid wall
-  // behind it. Neither is registered with the B1 to P2 interlock.
-  for (const [i, d] of lockedLinks.entries()) {
-    const yaw = d.dir > 0 ? 0 : pi
-    b.frame(d.x, floor, d.z, yaw, () => {
-      b.b(0, 1.35, 0.065, 2.08, 2.7, 0.13, ink)
-      b.b(0, 1.265, 0.135, 1.76, 2.525, 0.086, 0x2c5853, STONE)
-      for (const s of [-1, 1]) {
-        b.b(s * 0.963, 1.32, 0.155, 0.123, 2.64, 0.167, iron)
-        b.b(s * 0.854, 1.266, 0.192, 0.048, 2.52, 0.043, chrome)
-        for (const h of [0.41, 1.39, 2.18]) b.c(s * 0.84, h, 0.217, 0.066, 0.171, 0.066, ink)
-        b.b(s * 0.932, 0.728, 0.25, 0.068, 1.428, 0.043, gold)
-        for (let j = 0; j < 5; j++)
-          b.b(s * 0.932, 0.17 + j * 0.263, 0.28, 0.083, 0.138, 0.028, ink, 0, 0, 0, -0.34)
-      }
-      b.b(0, 0.204, 0.198, 1.62, 0.308, 0.049, chrome, STONE)
-      b.b(0, 1.953, 0.197, 0.97, 0.527, 0.06, ink)
-      b.b(0, 1.96, 0.234, 0.861, 0.436, 0.032, 0x33464e, GLASS)
-      for (let k = -3; k <= 3; k++) b.b(k * 0.117, 1.953, 0.27, 0.024, 0.446, 0.023, chrome)
-      b.b(0, 1.087, 0.23, 1.65, 0.121, 0.131, ink)
-      b.b(0, 1.126, 0.302, 1.26, 0.068, 0.061, chrome)
-      b.ring(0.52, 1.068, 0.36, 0.178, 0.25, 0.156, chrome)
-      b.b(0.52, 0.962, 0.362, 0.201, 0.159, 0.109, gold)
-      b.b(0.52, 0.956, 0.422, 0.038, 0.065, 0.021, ink)
-      b.b(0, 2.709, 0.139, 0.58, 0.15, 0.18, ink)
-      b.b(0, 2.71, 0.247, 0.44, 0.081, 0.046, 0xff3418, LIT)
-      b.b(0, 0.009, 0.394, 2.1, 0.018, 0.52, iron)
-      b.b(0, 0.022, 0.601, 2.04, 0.014, 0.065, gold)
-    })
-    sign('door' + i, d.x, floor + 3.095, d.z + 0.145 * d.dir, 2.34, 0.416, yaw)
-    sign('lock', d.x, floor + 1.467, d.z + 0.216 * d.dir, 0.91, 0.231, yaw)
-    glow(d.x, floor + 2.7, d.z + 0.298 * d.dir, 1.76, 0xff3725, 0.42)
-  }
+  const syncPlant = buildPlant(world, m, glow, sign)
   // The hanging sign points back to the alley. Keep the stair mouth clear.
   sign('out', -16.39, floor + 3.018, -16, 2.06, 0.406, pi / 2)
   for (const s of [-1, 1]) b.c(-16.39, floor + 3.64, -16 + s * 0.86, 0.026, 0.89, 0.026, iron)
@@ -403,7 +384,8 @@ export function buildCellar(world: T.Scene, m: T.ShaderMaterial, glow: Glow) {
     }
   }
   flush()
-  return (state: Freight) => {
+  return (state: Freight, time: number) => {
+    syncPlant(state, time)
     const f = state.hatchProgress
     for (const { s, obj } of leaves) obj.rotation.x = s * (pi / 2) * f * f * (3 - 2 * f)
   }

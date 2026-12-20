@@ -1,3 +1,4 @@
+import { inPlant } from './lower.ts'
 import type { Effect, Game } from './sim.ts'
 // Effects and ambience are synthesized in Web Audio. Browsers require a gesture before playback.
 export class Sound {
@@ -6,6 +7,8 @@ export class Sound {
   bed?: GainNode
   drops?: GainNode
   buffer?: AudioBuffer
+  private plantVoices: { gain: GainNode; pan: StereoPannerNode }[] = []
+  private plantTick = -1
   muted = false
   volume = 0.65
   start() {
@@ -59,6 +62,69 @@ export class Sound {
     this.master.gain.setTargetAtTime(this.muted ? 0 : this.volume, t, 0.03)
     this.bed.gain.setTargetAtTime(play ? 1 : 0, t, 0.13)
     this.drops.gain.setTargetAtTime(rain ? (inside ? 0.011 : 0.048) : 0, t, 0.17)
+  }
+  // One looping source per sound. The common ambience bus handles pause,
+  // mute and master volume. Do not allocate voices until the plant is visited.
+  machinery(game: Game) {
+    const c = this.ctx,
+      bed = this.bed,
+      p = game.p,
+      t = game.time
+    if (!c || !bed || !this.buffer) return
+    if (!inPlant(p)) {
+      if (this.plantTick >= 0) {
+        for (const v of this.plantVoices) v.gain.gain.setTargetAtTime(0, c.currentTime, 0.16)
+        this.plantTick = -1
+      }
+      return
+    }
+    if (this.plantTick <= t && t - this.plantTick < 0.044) return
+    this.plantTick = t
+    if (!this.plantVoices.length) {
+      for (const hz of [89, 179, 234, 3150, 945]) {
+        const gain = c.createGain(),
+          pan = c.createStereoPanner()
+        gain.gain.value = 0
+        gain.connect(pan).connect(bed)
+        if (hz < 200) {
+          const motor = c.createOscillator()
+          motor.type = hz < 100 ? 'triangle' : 'sine'
+          motor.frequency.value = hz
+          motor.connect(gain)
+          motor.start()
+        } else {
+          const hiss = c.createBufferSource(),
+            filter = c.createBiquadFilter()
+          hiss.buffer = this.buffer
+          hiss.loop = true
+          filter.type = 'bandpass'
+          filter.frequency.value = hz
+          filter.Q.value = 0.74
+          hiss.connect(filter).connect(gain)
+          hiss.start(0, hz % 2)
+        }
+        this.plantVoices.push({ gain, pan })
+      }
+    }
+    const mix = (i: number, x: number, z: number, strength: number) => {
+      const dx = x - p.x,
+        dz = z - p.z,
+        d = Math.hypot(dx, dz),
+        v = this.plantVoices[i]
+      v.pan.pan.setTargetAtTime(
+        (0.86 * (dx * Math.cos(p.yaw) + dz * Math.sin(p.yaw))) / (d + 0.18),
+        c.currentTime,
+        0.08,
+      )
+      v.gain.gain.setTargetAtTime(strength / (1 + 0.115 * d * d), c.currentTime, 0.075)
+    }
+    const beat = Math.sin(t * 9.62)
+    mix(0, -16.98, 4.1, 0.122 + 0.021 * beat)
+    mix(1, -16.98, 4.1, 0.041 - 0.013 * beat)
+    mix(2, -20.78, 0.64, 0.43 + 0.069 * beat)
+    const vent = t % 7.6
+    mix(3, -22.1, 3.31, 0.026 + (vent < 1.16 ? 0.27 * Math.sin(vent * 2.7) * Math.exp(-vent * 1.8) : 0))
+    mix(4, Math.max(-13.8, Math.min(-6, p.x)), 2.25, 0.172 + 0.033 * Math.sin(t * 3.7))
   }
   note(
     a: number,
