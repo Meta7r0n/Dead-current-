@@ -210,7 +210,7 @@ export function drawPlan(
     rect(0, -4.5, 12.8, 53, '#162229')
     for (let i = -29; i < 22; i += 4) rect(0, i, 0.12, 1.85, '#435259')
     for (const s of [-1, 1]) rect(s * 14.25, -4.5, 8.5, 53, '#202a30', '#35464e')
-    text('↑ N', -24, -27, 2.25)
+    text('↑ N', 25, -27, 2.25)
     const blue = '#85d4ee',
       warm = '#f6c183',
       floor = '#365861'
